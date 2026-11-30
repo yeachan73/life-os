@@ -1,0 +1,35 @@
+import type { MetadataRoute } from "next";
+
+/**
+ * PWA 매니페스트 → `/manifest.webmanifest` (Next가 <link rel="manifest">를 자동 삽입).
+ * 홈 화면에 추가하면 주소창 없이(standalone) 열린다. proxy.ts matcher가 .webmanifest · 아이콘을 인증 없이 통과시킨다.
+ */
+export default function manifest(): MetadataRoute.Manifest {
+  return {
+    id: "/",
+    name: "Life OS — 개인 라이프 대시보드",
+    short_name: "Life OS",
+    description: "주기 관리, 소비, 일정, 건강을 한 곳에서 챙기는 개인 라이프 OS",
+    lang: "ko",
+    dir: "ltr",
+    start_url: "/",
+    scope: "/",
+    display: "standalone",
+    display_override: ["standalone", "minimal-ui"],
+    orientation: "portrait",
+    background_color: "#F7F8FA",
+    theme_color: "#F7F8FA",
+    categories: ["lifestyle", "productivity", "finance"],
+    prefer_related_applications: false,
+    icons: [
+      { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
+    ],
+    shortcuts: [
+      { name: "자산 · 소비", short_name: "소비", url: "/finance", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "일정 · 관계", short_name: "일정", url: "/events", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+    ],
+  };
+}

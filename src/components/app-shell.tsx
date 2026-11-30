@@ -1,0 +1,227 @@
+"use client";
+
+import { useState } from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Bot, ChevronRight, LayoutGrid, Plus, Settings2 } from "lucide-react";
+import { AssistantSheet } from "@/components/assistant/assistant-sheet";
+import { MOBILE_TABS, MORE_NAV, NAV_ITEMS, isActive } from "@/components/nav-items";
+import { QuickAddSheet } from "@/components/quick-add";
+import { SettingsDialog } from "@/components/settings-dialog";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { useLife } from "@/lib/store";
+import { formatMD } from "@/lib/date";
+import { careInfo } from "@/lib/domain";
+import { cn } from "@/lib/utils";
+
+function LogoMark() {
+  return (
+    <div className="flex size-8 items-center justify-center rounded-[10px] bg-ink text-background">
+      <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
+        <path d="M5 12a7 7 0 1 0 7-7" />
+        <path d="M12 9v3l2 2" />
+      </svg>
+    </div>
+  );
+}
+
+function Sidebar({ onQuickAdd, onAssistant, onSettings }: { onQuickAdd: () => void; onAssistant: () => void; onSettings: () => void }) {
+  const pathname = usePathname();
+  const { ready, today } = useLife();
+  return (
+    <aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 flex-col self-start border-r border-line bg-surface md:flex">
+      <div className="flex h-16 items-center gap-2.5 px-5">
+        <LogoMark />
+        <span className="text-[17px] font-bold tracking-tight text-ink">Life OS</span>
+      </div>
+      <div className="px-3 pb-2">
+        <button
+          type="button"
+          onClick={onQuickAdd}
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-background transition-transform hover:bg-ink/90 active:scale-[0.98]"
+        >
+          <Plus strokeWidth={1.75} className="size-[18px]" />
+          빠른 기록
+        </button>
+        <button
+          type="button"
+          onClick={onAssistant}
+          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink transition-transform hover:bg-surface-2 active:scale-[0.98]"
+        >
+          <Bot strokeWidth={1.75} className="size-[18px]" />
+          AI 비서
+        </button>
+      </div>
+      <nav className="flex-1 space-y-0.5 px-3 pt-2" aria-label="주요 메뉴">
+        {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-[transform,background-color,color] active:scale-[0.98]",
+                active ? "bg-surface-2 font-semibold text-ink" : "text-ink-3 hover:bg-surface-2/60 hover:text-ink-2",
+              )}
+            >
+              <Icon strokeWidth={1.75} className="size-5" />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="flex items-center justify-between border-t border-line px-4 py-3">
+        <span className="text-[13px] text-ink-3 tabular-nums">{ready ? formatMD(today) : " "}</span>
+        <button
+          type="button"
+          aria-label="설정"
+          onClick={onSettings}
+          className="flex size-11 items-center justify-center rounded-xl text-ink-3 transition-transform hover:bg-surface-2 active:scale-[0.98]"
+        >
+          <Settings2 strokeWidth={1.75} className="size-5" />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+const tabClass = (active: boolean) =>
+  cn(
+    "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[transform,color] active:scale-[0.96]",
+    active ? "text-ink" : "text-ink-3",
+  );
+
+function BottomTabBar({ onMore }: { onMore: () => void }) {
+  const pathname = usePathname();
+  const moreActive = MORE_NAV.some((n) => isActive(pathname, n.href));
+  return (
+    <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md md:hidden">
+      <ul className="grid grid-cols-5">
+        {MOBILE_TABS.map(({ href, short, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <li key={href}>
+              <Link href={href} aria-current={active ? "page" : undefined} className={tabClass(active)}>
+                <Icon strokeWidth={1.75} className="size-[22px]" />
+                {short}
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button type="button" onClick={onMore} aria-haspopup="dialog" aria-current={moreActive ? "page" : undefined} className={tabClass(moreActive)}>
+            <LayoutGrid strokeWidth={1.75} className="size-[22px]" />
+            전체
+          </button>
+        </li>
+      </ul>
+    </nav>
+  );
+}
+
+function MoreSheet({ open, onOpenChange, onSettings }: { open: boolean; onOpenChange: (o: boolean) => void; onSettings: () => void }) {
+  const pathname = usePathname();
+  const { careBadge } = useMoreBadges();
+  return (
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent className="md:hidden" aria-describedby="more-desc">
+        <div className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
+          <SheetTitle className="text-[19px] font-bold text-ink">전체</SheetTitle>
+          <SheetDescription id="more-desc" className="sr-only">
+            주기 · 관리, 여행, 설정으로 이동해요
+          </SheetDescription>
+          <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
+            {MORE_NAV.map(({ href, label, icon: Icon }) => {
+              const active = isActive(pathname, href);
+              const badge = href === "/care" ? careBadge : null;
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    onClick={() => onOpenChange(false)}
+                    aria-current={active ? "page" : undefined}
+                    className="flex min-h-14 items-center gap-3 px-4 transition-transform active:scale-[0.99]"
+                  >
+                    <span className={cn("flex size-9 items-center justify-center rounded-xl", active ? "bg-ink text-background" : "bg-surface-2 text-ink-2")}>
+                      <Icon strokeWidth={1.75} className="size-5" />
+                    </span>
+                    <span className="flex-1 text-[16px] font-semibold text-ink">{label}</span>
+                    {badge ? <span className="rounded-md bg-bad-soft px-2 py-0.5 text-[12px] font-semibold text-bad tabular-nums">{badge}</span> : null}
+                    <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
+                  </Link>
+                </li>
+              );
+            })}
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  onSettings();
+                }}
+                className="flex min-h-14 w-full items-center gap-3 px-4 text-left transition-transform active:scale-[0.99]"
+              >
+                <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
+                  <Settings2 strokeWidth={1.75} className="size-5" />
+                </span>
+                <span className="flex-1 text-[16px] font-semibold text-ink">설정</span>
+                <span className="text-[13px] text-ink-3">백업 · AI 상태</span>
+                <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
+              </button>
+            </li>
+          </ul>
+        </div>
+      </SheetContent>
+    </Sheet>
+  );
+}
+
+/** '전체' 시트 안 주기·관리 항목에 초과 건수 배지 */
+function useMoreBadges() {
+  const { ready, data, today } = useLife();
+  if (!ready) return { careBadge: null };
+  const overdue = data.careItems.filter((c) => careInfo(c, today).status === "overdue").length;
+  return { careBadge: overdue ? `초과 ${overdue}` : null };
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  return (
+    <div className="min-h-dvh md:flex">
+      <Sidebar onQuickAdd={() => setQuickOpen(true)} onAssistant={() => setAssistantOpen(true)} onSettings={() => setSettingsOpen(true)} />
+      <main className="min-w-0 flex-1">
+        <div className="mx-auto w-full max-w-6xl px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+104px)] md:px-8 md:pt-8 md:pb-16">
+          {children}
+        </div>
+      </main>
+      {/* 모바일 플로팅 그룹: AI 비서(보조) 위 · 빠른 기록(주) 아래 */}
+      <button
+        type="button"
+        aria-label="AI 비서"
+        onClick={() => setAssistantOpen(true)}
+        className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+140px)] z-30 flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94] md:hidden"
+        style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
+      >
+        <Bot strokeWidth={1.75} className="size-[22px]" />
+      </button>
+      <button
+        type="button"
+        aria-label="빠른 기록"
+        onClick={() => setQuickOpen(true)}
+        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+72px)] z-30 flex size-14 items-center justify-center rounded-full bg-ink text-background ring-1 ring-black/5 transition-transform active:scale-[0.94] md:hidden"
+        style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
+      >
+        <Plus strokeWidth={1.75} className="size-6" />
+      </button>
+      <BottomTabBar onMore={() => setMoreOpen(true)} />
+      <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} onSettings={() => setSettingsOpen(true)} />
+      <QuickAddSheet open={quickOpen} onOpenChange={setQuickOpen} />
+      <AssistantSheet open={assistantOpen} onOpenChange={setAssistantOpen} />
+      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
+    </div>
+  );
+}
