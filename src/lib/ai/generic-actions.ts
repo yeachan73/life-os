@@ -9,6 +9,7 @@
 import type { AppData, ChildProfile, ID, ISODate, MilestoneState, Profile } from "@/types";
 import { applyFields, ENTITIES, entitySpec, missingRequired, type EntityKey, type EntitySpec, type TopKey } from "@/lib/ai/entities";
 import { buildMilestones } from "@/lib/family";
+import { setDateNote, type DateNotes } from "@/lib/notes";
 import { uid } from "@/lib/utils";
 import type { IngestAction } from "@/lib/ingest";
 
@@ -213,23 +214,37 @@ function logged(key: EntityKey, item: Item, a: Extract<GenericAction, { type: "L
   switch (key) {
     case "habits": {
       const list = (item.checkIns as ISODate[]) ?? [];
-      return { ...item, checkIns: a.undo ? list.filter((x) => x !== d) : [...new Set([...list, d])].sort() };
+      return {
+        ...item,
+        checkIns: a.undo ? list.filter((x) => x !== d) : [...new Set([...list, d])].sort(),
+        notes: setDateNote(item.notes as DateNotes | undefined, d, a.note, a.undo),
+      };
     }
     case "routines": {
       const list = (item.log as ISODate[]) ?? [];
-      return { ...item, log: a.undo ? list.filter((x) => x !== d) : sortDesc([d, ...list]) };
+      return { ...item, log: a.undo ? list.filter((x) => x !== d) : sortDesc([d, ...list]), notes: setDateNote(item.notes as DateNotes | undefined, d, a.note, a.undo) };
     }
     case "careItems": {
       const hist = (item.history as ISODate[]) ?? [];
       if (a.undo) {
         const next = hist.filter((x) => x !== d);
-        return { ...item, history: next, lastDoneAt: item.lastDoneAt === d ? (next[0] ?? item.lastDoneAt) : item.lastDoneAt };
+        return {
+          ...item,
+          history: next,
+          lastDoneAt: item.lastDoneAt === d ? (next[0] ?? item.lastDoneAt) : item.lastDoneAt,
+          notes: setDateNote(item.notes as DateNotes | undefined, d, undefined, true),
+        };
       }
-      return { ...item, lastDoneAt: d > String(item.lastDoneAt ?? "") ? d : item.lastDoneAt, history: sortDesc([d, ...hist]).slice(0, 24) };
+      return {
+        ...item,
+        lastDoneAt: d > String(item.lastDoneAt ?? "") ? d : item.lastDoneAt,
+        history: sortDesc([d, ...hist]).slice(0, 24),
+        notes: setDateNote(item.notes as DateNotes | undefined, d, a.note),
+      };
     }
     case "healthMetrics": {
       const recs = ((item.records as { date: ISODate; value: number }[]) ?? []).filter((r) => r.date !== d);
-      return { ...item, records: a.undo ? recs : [...recs, { date: d, value: a.value ?? 0 }].sort((x, y) => x.date.localeCompare(y.date)) };
+      return { ...item, records: a.undo ? recs : [...recs, { date: d, value: a.value ?? 0, ...(a.note?.trim() ? { note: a.note.trim() } : {}) }].sort((x, y) => x.date.localeCompare(y.date)) };
     }
     case "hobbies": {
       const logs = (item.logs as { id: ID; date: ISODate }[]) ?? [];

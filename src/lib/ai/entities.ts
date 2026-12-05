@@ -119,7 +119,7 @@ export const ENTITIES: EntitySpec[] = [
     ],
     defaults: (today) => ({ category: "personal", intervalDays: 30, lastDoneAt: today, history: [], action: {} }),
     describe: (i) => s(i.name),
-    log: { label: "했다고 기록 (주기 초기화)" },
+    log: { label: "했다고 기록 (주기 초기화)", note: true },
   },
   {
     key: "healthMetrics",
@@ -134,7 +134,7 @@ export const ENTITIES: EntitySpec[] = [
     ],
     defaults: () => ({ records: [] }),
     describe: (i) => `${s(i.label)}${i.unit ? ` (${s(i.unit)})` : ""}`,
-    log: { label: "수치 기록", value: "측정값" },
+    log: { label: "수치 기록", value: "측정값", note: true },
   },
   {
     key: "routines",
@@ -148,7 +148,7 @@ export const ENTITIES: EntitySpec[] = [
     ],
     defaults: () => ({ kind: "routine", timing: "morning", log: [] }),
     describe: (i) => s(i.name),
-    log: { label: "먹음 · 했음 체크" },
+    log: { label: "먹음 · 했음 체크", note: true },
   },
 
   /* ── 자산 · 소비 ── */
@@ -161,6 +161,7 @@ export const ENTITIES: EntitySpec[] = [
       { key: "amount", label: "금액", type: "money", required: true },
       { key: "category", label: "분류", type: "enum", options: opts(EXPENSE_CATEGORY_LABEL) },
       { key: "date", label: "날짜", type: "date", required: true },
+      { key: "memo", label: "메모", type: "text" },
     ],
     defaults: (today) => ({ category: "etc", date: today }),
     describe: (i) => `${s(i.title)} ${won(i.amount)} ${s(i.date)}`.trim(),
@@ -471,7 +472,7 @@ export const ENTITIES: EntitySpec[] = [
     ],
     defaults: () => ({ area: "study", weeklyTarget: 3, checkIns: [] }),
     describe: (i) => s(i.title),
-    log: { label: "체크인" },
+    log: { label: "체크인", note: true },
   },
   {
     key: "hobbies",

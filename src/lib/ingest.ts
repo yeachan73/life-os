@@ -10,13 +10,13 @@ import { addDays, fromISO, nextWeekday } from "@/lib/date";
 import { coerceFields, entitySpec, type EntityKey } from "@/lib/ai/entities";
 
 export type IngestAction =
-  | { type: "ADD_EXPENSE"; title: string; amount: number; category: ExpenseCategory; date: ISODate; cardName?: string }
+  | { type: "ADD_EXPENSE"; title: string; amount: number; category: ExpenseCategory; date: ISODate; cardName?: string; memo?: string }
   | { type: "ADD_GIFTICON"; brand: string; item: string; amount?: number; expiresAt: ISODate; memo?: string }
   | { type: "ADD_RAFFLE_EVENT"; title: string; enteredAt: ISODate; announceAt: ISODate; link?: string; memo?: string }
-  | { type: "COMPLETE_CYCLE"; careName: string; date: ISODate }
+  | { type: "COMPLETE_CYCLE"; careName: string; date: ISODate; memo?: string }
   | { type: "ADD_SCHEDULE"; title: string; date: ISODate; time?: string; category: FamilyEventCategory; location?: string }
   /* 아래는 AI 비서 · 심층 큐레이션의 '기존 항목 갱신' 액션 — 이름으로 오고, 클라이언트가 실제 항목에 연결한다 */
-  | { type: "CHECK_HABIT"; habitTitle: string; date: ISODate }
+  | { type: "CHECK_HABIT"; habitTitle: string; date: ISODate; memo?: string }
   | { type: "USE_GIFTICON"; brand: string; item?: string }
   | { type: "SET_CARD_STATUS"; cardName: string; status: CardPromoStatus }
   | { type: "SCHEDULE_MILESTONE"; milestoneKey: string; title: string; date: ISODate; time?: string }
@@ -137,6 +137,7 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
           category: EXPENSE_CATEGORIES.includes(o.category as ExpenseCategory) ? (o.category as ExpenseCategory) : guessCategory(title),
           date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today),
           cardName: str(o.cardName, 40) || undefined,
+          memo: str(o.memo ?? o.note, 200) || undefined,
         });
         break;
       }
@@ -171,13 +172,13 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
       case "COMPLETE_CYCLE": {
         const careName = str(o.careName) || str(o.title);
         if (!careName) break;
-        out.push({ type: "COMPLETE_CYCLE", careName, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today) });
+        out.push({ type: "COMPLETE_CYCLE", careName, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today), memo: str(o.memo ?? o.note, 200) || undefined });
         break;
       }
       case "CHECK_HABIT": {
         const habitTitle = str(o.habitTitle) || str(o.title);
         if (!habitTitle) break;
-        out.push({ type: "CHECK_HABIT", habitTitle, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today) });
+        out.push({ type: "CHECK_HABIT", habitTitle, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today), memo: str(o.memo ?? o.note, 200) || undefined });
         break;
       }
       case "USE_GIFTICON": {
@@ -219,7 +220,7 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
           if (!spec.log || !target) break;
           const value = typeof o.value === "number" && Number.isFinite(o.value) ? o.value : undefined;
           if (spec.log.value && value === undefined && o.undo !== true) break;
-          out.push({ type: "LOG", entity: spec.key, target, date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today), value, note: str(o.note, 120) || undefined, undo: o.undo === true || undefined });
+          out.push({ type: "LOG", entity: spec.key, target, date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today), value, note: str(o.note ?? o.memo, 200) || undefined, undo: o.undo === true || undefined });
           break;
         }
         if (o.type === "DELETE") {
@@ -274,7 +275,27 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
       }
     }
   }
-  return out;
+  return mergeDuplicateExpenses(out);
+}
+
+/**
+ * 모델이 같은 지출을 전용(ADD_EXPENSE)과 범용(CREATE expenses)으로 두 번 만드는 경우가 있다
+ * (메모를 넣으려고 범용을 하나 더 쓰는 식). 금액 · 날짜가 같으면 하나로 합치고 메모는 살린다.
+ */
+function mergeDuplicateExpenses(list: IngestAction[]): IngestAction[] {
+  const drop = new Set<IngestAction>();
+  for (const c of list) {
+    if (c.type !== "CREATE" || c.entity !== "expenses") continue;
+    const amount = Number(c.fields.amount);
+    const twin = list.find((x) => x.type === "ADD_EXPENSE" && x.amount === amount && x.date === (c.fields.date ?? x.date)) as
+      | Extract<IngestAction, { type: "ADD_EXPENSE" }>
+      | undefined;
+    if (!twin) continue;
+    const memo = typeof c.fields.memo === "string" ? c.fields.memo : "";
+    if (memo.length > (twin.memo?.length ?? 0)) twin.memo = memo.slice(0, 200);
+    drop.add(c);
+  }
+  return drop.size ? list.filter((x) => !drop.has(x)) : list;
 }
 
 /* ───────────────────────── 규칙 기반 폴백 파서 ───────────────────────── */

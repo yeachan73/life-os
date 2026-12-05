@@ -39,6 +39,7 @@ import type { AppData, CardPromoStatus, ExpenseCategory, FamilyEventCategory, IS
 
 export { NONE } from "@/lib/ai/generic-actions";
 import { NONE } from "@/lib/ai/generic-actions";
+import { setDateNote } from "@/lib/notes";
 
 export interface Draft {
   key: string;
@@ -441,6 +442,16 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
               </div>
             </>
           ) : null}
+          {a.type === "ADD_EXPENSE" || a.type === "COMPLETE_CYCLE" || a.type === "CHECK_HABIT" ? (
+            <Field label="메모 (선택)" htmlFor={id("memo")}>
+              <Input
+                id={id("memo")}
+                value={a.memo ?? ""}
+                placeholder={a.type === "COMPLETE_CYCLE" ? "어디서 · 누구에게 · 어떻게" : "기억해둘 내용"}
+                onChange={(e) => set({ memo: e.target.value || undefined })}
+              />
+            </Field>
+          ) : null}
         </div>
       ) : null}
     </li>
@@ -512,6 +523,7 @@ export function useApplyDrafts() {
             amount: a.amount,
             category: a.category,
             date: a.date,
+            ...(a.memo?.trim() ? { memo: a.memo.trim() } : {}),
           });
           undos.push(() => remove("expenses", id));
           const promo = data.cardPromos.find((p) => p.id === d.promoId);
@@ -572,6 +584,7 @@ export function useApplyDrafts() {
             ...c,
             lastDoneAt: a.date > c.lastDoneAt ? a.date : c.lastDoneAt,
             history: [...new Set([a.date, ...c.history])].sort((x, y) => y.localeCompare(x)).slice(0, 24),
+            notes: setDateNote(c.notes, a.date, a.memo),
           }));
           undos.push(() => upsert("careItems", before));
           lines.push(`${before.name} 완료`);
@@ -600,11 +613,13 @@ export function useApplyDrafts() {
           patch("habits", h.id, (x) => ({
             ...x,
             checkIns: [...new Set([...x.checkIns, a.date])].sort(),
+            notes: setDateNote(x.notes, a.date, a.memo),
           }));
           undos.push(() =>
             patch("habits", h.id, (x) => ({
               ...x,
               checkIns: x.checkIns.filter((c) => c !== a.date),
+              notes: a.memo?.trim() ? setDateNote(x.notes, a.date, undefined, true) : x.notes,
             })),
           );
           lines.push(`${h.title} 체크인`);

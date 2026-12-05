@@ -67,6 +67,7 @@ export function ExpenseForm({ onDone }: { onDone: () => void }) {
   const [amount, setAmount] = useState<number | "">("");
   const [category, setCategory] = useState<ExpenseCategory>("food");
   const [date, setDate] = useState(today);
+  const [memo, setMemo] = useState("");
   const canSave = title.trim().length > 0 && toNumber(amount) > 0 && !!date;
   return (
     <form
@@ -75,7 +76,7 @@ export function ExpenseForm({ onDone }: { onDone: () => void }) {
         e.preventDefault();
         if (!canSave) return;
         const id = uid();
-        upsert("expenses", { id, title: title.trim(), amount: toNumber(amount), category, date });
+        upsert("expenses", { id, title: title.trim(), amount: toNumber(amount), category, date, ...(memo.trim() ? { memo: memo.trim() } : {}) });
         toast.success(`${formatWon(toNumber(amount))} 지출을 기록했어요`, {
           action: { label: "되돌리기", onClick: () => remove("expenses", id) },
         });
@@ -108,6 +109,9 @@ export function ExpenseForm({ onDone }: { onDone: () => void }) {
           <Input id="exp-date" type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
       </div>
+      <Field label="메모 (선택)" htmlFor="exp-memo">
+        <Input id="exp-memo" value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} placeholder="기억해둘 내용 (예: 김원장 · 펌)" />
+      </Field>
       <FormFooter canSave={canSave} label="기록하기" />
     </form>
   );

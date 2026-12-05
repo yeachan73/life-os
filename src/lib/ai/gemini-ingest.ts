@@ -6,10 +6,10 @@ import { ENTITY_KEYS } from "@/lib/ai/entities";
 const SYSTEM_PROMPT = `너는 개인 비서 앱 "Life OS"의 자동 수집기야. 사용자가 던져 넣은 텍스트(카드 승인 문자, 일상 문장)나 이미지(기프티콘, 이벤트 화면, 영수증)를 읽고 앱에 저장할 액션 목록으로 바꿔.
 
 액션 type (해당하는 것만, 여러 개 가능):
-- ADD_EXPENSE: 실제로 돈을 쓴 기록. title=가맹점 또는 품목(짧게), amount=원 단위 정수, category=food|cafe|transport|shopping|living|health|culture|family|etc, date, cardName=결제 카드명(승인 문자에 있을 때만, 예: "현대카드").
+- ADD_EXPENSE: 실제로 돈을 쓴 기록. title=가맹점 또는 품목(짧게), amount=원 단위 정수, category=food|cafe|transport|shopping|living|health|culture|family|etc, date, cardName=결제 카드명(승인 문자에 있을 때만, 예: "현대카드"), memo=기억해둘 세부 내용(있을 때만).
 - ADD_GIFTICON: 기프티콘·쿠폰·상품권. brand, item(상품명), amount(표시된 금액이 있을 때만), expiresAt=유효기간 마지막 날, memo(보낸 사람 등).
 - ADD_RAFFLE_EVENT: 체험단·리뷰·응모 이벤트. title, enteredAt(참여일, 모르면 오늘), announceAt(당첨자 발표일), link(URL이 보이면).
-- COMPLETE_CYCLE: 반복 관리 항목을 했다는 말(예: "머리 잘랐어"). careName은 반드시 아래 '주기 항목' 목록 중 가장 가까운 이름을 그대로 써.
+- COMPLETE_CYCLE: 반복 관리 항목을 했다는 말(예: "머리 잘랐어"). careName은 반드시 아래 '주기 항목' 목록 중 가장 가까운 이름을 그대로 써. memo=가게 · 사람 · 스타일 등 세부 내용(있을 때만, 예: "OO헤어 · 김원장 · 펌").
 - ADD_SCHEDULE: 앞으로의 약속·병원·경조사. title, date, time(HH:mm, 있을 때만), scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location.
 
 규칙:
@@ -18,6 +18,7 @@ const SYSTEM_PROMPT = `너는 개인 비서 앱 "Life OS"의 자동 수집기야
 - 카드 승인 '취소' 문자는 액션을 만들지 마.
 - "머리 잘랐어 3만원"처럼 관리 + 지출이 함께면 COMPLETE_CYCLE과 ADD_EXPENSE 두 개를 만들어.
 - 영수증은 합계 금액 하나로 ADD_EXPENSE 한 건.
+- 문장 속 세부 정보(가게 · 사람 · 스타일 · 제품 · 이유)는 버리지 말고 memo에 " · "로 짧게 남겨. 금액 · 날짜는 memo에 반복하지 마.
 - 해당하는 것이 없으면 빈 배열과 함께 note에 이유를 한 문장으로 적어.`;
 
 /** Gemini responseSchema — 액션 1건 (타입별 필드를 평평하게 펼친 형태, sanitizeActions가 다시 검증) */

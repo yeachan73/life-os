@@ -36,6 +36,8 @@ export interface CareItem {
   lastDoneAt: ISODate;
   /** 최근 실행 이력 (최신순) */
   history: ISODate[];
+  /** 한 날짜별 메모 (어디서 · 누구에게 · 어떻게) — 나중에 제안 · 판단에 쓰려고 쌓아둔다 */
+  notes?: Record<ISODate, string>;
   memo?: string;
   action: CareActionMeta;
 }
@@ -45,6 +47,7 @@ export type CareStatus = "ok" | "soon" | "overdue";
 export interface HealthRecord {
   date: ISODate;
   value: number;
+  note?: string;
 }
 
 /** 본인 건강검진 핵심 수치 (주기·관리 탭 > 건강 기록) */
@@ -69,6 +72,8 @@ export interface Routine {
   timing: RoutineTiming;
   dose?: string;
   log: ISODate[];
+  /** 체크한 날짜별 메모 */
+  notes?: Record<ISODate, string>;
 }
 
 /* ───────────────────────── 자산 · 소비 ───────────────────────── */
@@ -91,6 +96,7 @@ export interface Expense {
   amount: number;
   category: ExpenseCategory;
   date: ISODate;
+  memo?: string;
 }
 
 export type AssetType = "cash" | "savings" | "investment" | "pension" | "realestate" | "loan";
@@ -364,6 +370,8 @@ export interface Habit {
   /** 주당 목표 횟수 (1~7) */
   weeklyTarget: number;
   checkIns: ISODate[];
+  /** 체크인한 날짜별 메모 */
+  notes?: Record<ISODate, string>;
 }
 
 export type HobbyKind = "freediving" | "piano" | "reading" | "other";

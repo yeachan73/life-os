@@ -277,7 +277,10 @@ function RecentExpenses({ onAdd }: { onAdd: () => void }) {
                 <span className="w-10 shrink-0 text-[13px] text-ink-3 tabular-nums">{formatShort(e.date)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] text-ink">{e.title}</span>
-                  <span className="block text-[12px] text-ink-3">{EXPENSE_CATEGORY_LABEL[e.category]}</span>
+                  <span className="block truncate text-[12px] text-ink-3">
+                    {EXPENSE_CATEGORY_LABEL[e.category]}
+                    {e.memo ? ` · ${e.memo}` : ""}
+                  </span>
                 </span>
                 <span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">-{formatNumber(e.amount)}</span>
                 <Button

@@ -21,10 +21,58 @@ import { CARE_CATEGORY_LABEL } from "@/lib/constants";
 import { careInfo, sortCareByUrgency } from "@/lib/domain";
 import { diffDays, formatMD, formatShort } from "@/lib/date";
 import { useLife } from "@/lib/store";
+import { setDateNote } from "@/lib/notes";
+import { Field } from "@/components/form";
+import { Input } from "@/components/ui/input";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { CareCategory, CareItem } from "@/types";
 
 type Filter = "all" | CareCategory;
+
+/** 기록 날짜별 메모 — 가장 최근 기록에 한 줄 남기고, 지난 메모는 날짜와 함께 쌓아 보여준다 */
+function CareNotes({ item }: { item: CareItem }) {
+  const { patch } = useLife();
+  const latest = item.history[0] ?? item.lastDoneAt;
+  const saved = item.notes?.[latest] ?? "";
+  const [text, setText] = useState(saved);
+  const past = Object.entries(item.notes ?? {})
+    .filter(([d]) => d !== latest)
+    .sort(([a], [b]) => b.localeCompare(a))
+    .slice(0, 6);
+  const save = () => {
+    if (text.trim() === saved) return;
+    patch("careItems", item.id, (c) => ({ ...c, notes: setDateNote(c.notes, latest, text, !text.trim()) }));
+    toast.success(text.trim() ? `${formatShort(latest)} 기록에 메모를 남겼어요` : "메모를 지웠어요");
+  };
+  return (
+    <div className="mt-3 space-y-2">
+      <Field label={`${formatShort(latest)} 기록 메모`} htmlFor={`care-note-${item.id}`}>
+        <Input
+          id={`care-note-${item.id}`}
+          value={text}
+          maxLength={200}
+          placeholder="어디서 · 누구에게 · 어떻게 (예: OO헤어 · 김원장 · 펌)"
+          onChange={(e) => setText(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur();
+          }}
+        />
+      </Field>
+      {past.length ? (
+        <ul className="space-y-1">
+          {past.map(([d, n]) => (
+            <li key={d} className="flex gap-2 text-[13px] leading-relaxed">
+              <span className="w-11 shrink-0 text-ink-3 tabular-nums">{formatShort(d)}</span>
+              <span className="min-w-0 text-ink-2">{n}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
 
 function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
   const { today } = useLife();
@@ -120,6 +168,7 @@ function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
             ) : (
               <p className="text-[13px] text-ink-3">아직 기록이 없어요.</p>
             )}
+            <CareNotes item={item} />
             {item.history.length >= 2 ? (
               <p className="mt-2 text-[13px] text-ink-3 tabular-nums">
                 실제 평균 주기{" "}
