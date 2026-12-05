@@ -145,7 +145,7 @@ export async function GET() {
  * 데이터를 저장하지 않는다. proposedActions는 클라이언트 미리보기 카드 → 사용자가 [반영하기].
  */
 export async function POST(request: Request) {
-  const denied = await requireApiUser();
+  const denied = await requireApiUser({ quota: true });
   if (denied) return denied;
   let body: Record<string, unknown>;
   try {

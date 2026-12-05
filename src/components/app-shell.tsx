@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bot, ChevronRight, LayoutGrid, Plus, Settings2 } from "lucide-react";
-import { AssistantSheet } from "@/components/assistant/assistant-sheet";
+import { AssistantSheet, type IncomingShare } from "@/components/assistant/assistant-sheet";
 import { MOBILE_TABS, MORE_NAV, NAV_ITEMS, isActive } from "@/components/nav-items";
 import { QuickAddSheet } from "@/components/quick-add";
 import { SettingsDialog } from "@/components/settings-dialog";
@@ -209,12 +210,57 @@ function useHideOnScroll() {
   return hidden;
 }
 
+/**
+ * 주소로 들어오는 진입점 처리 (서비스 워커 등록 포함)
+ * - ?shared=1: 다른 앱에서 공유한 사진 · 글 → AI 비서를 열고 바로 보낸다
+ * - ?assistant=1: 홈 화면 바로가기 "AI 비서에게 말하기"
+ */
+function useEntryPoints(openAssistant: () => void, setIncoming: (s: IncomingShare) => void) {
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch((e) => console.warn("[sw] register failed:", e));
+    }
+    const params = new URLSearchParams(window.location.search);
+    const shared = params.get("shared");
+    const wantsAssistant = params.get("assistant") === "1";
+    if (!shared && !wantsAssistant) return;
+    window.history.replaceState(null, "", window.location.pathname);
+    if (wantsAssistant) openAssistant();
+    if (shared === "retry") {
+      toast.error("공유를 받지 못했어요", { description: "앱을 한 번 연 뒤 다시 공유해주세요." });
+      return;
+    }
+    if (shared !== "1" || !("caches" in window)) return;
+    void (async () => {
+      try {
+        const cache = await caches.open("life-os-share");
+        const res = await cache.match("/__share/latest");
+        if (!res) return;
+        await cache.delete("/__share/latest");
+        const text = decodeURIComponent(res.headers.get("X-Share-Text") ?? "");
+        const blob = res.headers.get("X-Share-Has-File") === "1" ? await res.blob() : null;
+        const file = blob ? new File([blob], "shared", { type: blob.type || "image/jpeg" }) : null;
+        if (!text && !file) return;
+        setIncoming({ id: Date.now(), text, file });
+        openAssistant();
+      } catch (e) {
+        console.warn("[share] read failed:", e);
+        toast.error("공유받은 내용을 읽지 못했어요");
+      }
+    })();
+  }, [openAssistant, setIncoming]);
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const fabHidden = useHideOnScroll();
+  const [incoming, setIncoming] = useState<IncomingShare | null>(null);
+  const openAssistant = useCallback(() => setAssistantOpen(true), []);
+  const clearIncoming = useCallback(() => setIncoming(null), []);
+  useEntryPoints(openAssistant, setIncoming);
   return (
     <div className="min-h-dvh md:flex">
       <Sidebar onQuickAdd={() => setQuickOpen(true)} onAssistant={() => setAssistantOpen(true)} onSettings={() => setSettingsOpen(true)} />
@@ -256,7 +302,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <BottomTabBar onMore={() => setMoreOpen(true)} />
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} onSettings={() => setSettingsOpen(true)} />
       <QuickAddSheet open={quickOpen} onOpenChange={setQuickOpen} />
-      <AssistantSheet open={assistantOpen} onOpenChange={setAssistantOpen} />
+      <AssistantSheet open={assistantOpen} onOpenChange={setAssistantOpen} incoming={incoming} onIncomingHandled={clearIncoming} />
       <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
     </div>
   );

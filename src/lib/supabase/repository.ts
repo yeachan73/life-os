@@ -125,6 +125,26 @@ export function createSupabaseRepository(getClient: () => SupabaseClient): LifeR
       return flushNow().catch(() => undefined);
     },
 
+    async pull() {
+      if (!householdId || pending || timer) return undefined;
+      await chain.catch(() => undefined);
+      const { data: row, error } = await sb().from(TABLE).select("data, updated_at").eq("household_id", householdId).maybeSingle();
+      if (error || !row || row.updated_at === version || pending || timer) return undefined;
+      let fresh: AppData;
+      try {
+        fresh = hydrateAppData(row.data);
+      } catch {
+        return undefined;
+      }
+      return {
+        data: fresh,
+        commit: () => {
+          hasRow = true;
+          version = row.updated_at as string;
+        },
+      };
+    },
+
     async clear() {
       // 의도적으로 비워둠 — 이어지는 save가 문서를 통째로 덮어쓴다
     },

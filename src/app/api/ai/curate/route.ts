@@ -36,7 +36,7 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"의 심층 큐레이�
  * 바로 추가 액션은 규칙 엔진이 계산한 것만 내려보낸다 (Gemini는 진단 문장만 — 실행 항목 환각 방지).
  */
 export async function POST(request: Request) {
-  const denied = await requireApiUser();
+  const denied = await requireApiUser({ quota: true });
   if (denied) return denied;
   let body: Record<string, unknown>;
   try {

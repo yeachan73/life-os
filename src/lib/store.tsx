@@ -177,6 +177,37 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
     };
   }, [repo]);
 
+  /* 다시 화면으로 돌아오면 다른 기기 · 알림 버튼이 바꾼 최신 문서를 불러온다 (내 저장 대기 중이면 건너뜀) */
+  useEffect(() => {
+    if (!repo.pull || !ready || loadError) return;
+    let busy = false;
+    const onVisible = () => {
+      if (document.visibilityState !== "visible" || busy) return;
+      busy = true;
+      const before = dataRef.current;
+      void repo
+        .pull?.()
+        .then((r) => {
+          // 불러오는 사이 화면에서 고친 게 있으면 덮어쓰지 않는다 (다음 저장 때 충돌 안내로 처리)
+          if (!r || dataRef.current !== before) return;
+          r.commit();
+          const fresh = { ...r.data, inbox: pruneInbox(r.data.inbox, todayISO()) };
+          loadedRef.current = fresh;
+          setData(fresh);
+        })
+        .catch(() => undefined)
+        .finally(() => {
+          busy = false;
+        });
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onVisible);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onVisible);
+    };
+  }, [repo, ready, loadError]);
+
   /* 자정이 지나 다시 앱을 열면 '오늘' 갱신 */
   useEffect(() => {
     const onVisible = () => {

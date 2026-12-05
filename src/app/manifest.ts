@@ -27,9 +27,17 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
       { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
+    // 안드로이드: 다른 앱의 "공유" 목록에 Life OS가 뜬다 → 사진 · 글이 AI 비서로 바로 간다 (public/sw.js가 받음)
+    share_target: {
+      action: "/share-target",
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: { title: "title", text: "text", url: "url", files: [{ name: "image", accept: ["image/*"] }] },
+    },
     shortcuts: [
       { name: "자산 · 소비", short_name: "소비", url: "/finance", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "일정 · 관계", short_name: "일정", url: "/events", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "AI 비서에게 말하기", short_name: "AI 비서", url: "/?assistant=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

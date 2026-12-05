@@ -20,7 +20,7 @@ function strList(v: unknown, max = 60): string[] {
  * 결과는 저장하지 않고 미리보기용 액션 배열로만 돌려준다 — 저장은 사용자가 확인한 뒤 클라이언트에서 한다.
  */
 export async function POST(request: Request) {
-  const denied = await requireApiUser();
+  const denied = await requireApiUser({ quota: true });
   if (denied) return denied;
   let body: unknown;
   try {

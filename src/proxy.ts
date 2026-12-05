@@ -51,5 +51,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // 정적 자산 · PWA 매니페스트 · 아이콘 · robots.txt는 로그인 없이 열려야 홈 화면 추가가 동작한다
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|icons/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|webmanifest)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sw.js|icons/|.*\\.(?:png|jpg|jpeg|svg|webp|ico|webmanifest)$).*)"],
 };

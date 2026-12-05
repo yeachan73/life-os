@@ -30,7 +30,7 @@ function parseItems(raw: unknown): BriefingItem[] | null {
  * 클라이언트가 규칙 기반 문구 · 헤드라인을 그대로 쓴다.
  */
 export async function POST(request: Request) {
-  const denied = await requireApiUser();
+  const denied = await requireApiUser({ quota: true });
   if (denied) return denied;
 
   let body: unknown;

@@ -5,7 +5,6 @@ import { ArrowUp, Bot, Check, ImagePlus, Mic, RotateCcw, Square, Undo2, X } from
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { Skeleton } from "@/components/ui/skeleton";
 import { DraftList, draftIssue, toDraft, useApplyDrafts, type Draft } from "@/components/action-drafts";
 import { SUGGESTED_QUESTIONS } from "@/lib/ai/assistant-rules";
 import { buildSnapshot, privacyNames } from "@/lib/ai/snapshot";
@@ -142,6 +141,39 @@ function ProposalBlock({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message)
   );
 }
 
+/** 답변을 기다리는 동안 지금 무엇을 하는지 단계별로 보여준다 (보통 5~10초) */
+const THINKING_STEPS: [number, string][] = [
+  [0, "말씀을 읽고 있어요"],
+  [2500, "앱 데이터와 맞춰보는 중이에요"],
+  [6000, "반영할 내용을 정리하고 있어요"],
+  [14000, "조금 오래 걸리네요. 거의 다 됐어요"],
+];
+
+function ThinkingBubble() {
+  const [step, setStep] = useState(0);
+  useEffect(() => {
+    const timers = THINKING_STEPS.slice(1).map(([ms], i) => window.setTimeout(() => setStep(i + 1), ms));
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
+  return (
+    <li className="flex gap-2" aria-label="답변 작성 중">
+      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-2" aria-hidden>
+        <Bot strokeWidth={1.75} className="size-4" />
+      </span>
+      <div className="flex min-h-11 items-center gap-2.5 rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5" role="status">
+        <span className="flex gap-1" aria-hidden>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className="size-1.5 animate-pulse rounded-full bg-ink-3" style={{ animationDelay: `${i * 180}ms` }} />
+          ))}
+        </span>
+        <span key={step} className="animate-in fade-in-0 text-[14px] text-ink-2 duration-200">
+          {THINKING_STEPS[step][1]}
+        </span>
+      </div>
+    </li>
+  );
+}
+
 function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => void }) {
   if (msg.role === "user") {
     return (
@@ -168,12 +200,31 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
 }
 
 /** AI 비서 — 모바일: 풀스크린 시트 / PC: 오른쪽 슬라이드 패널 */
-export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+/** 다른 앱에서 공유받은 사진 · 글 (열리면 바로 보낸다) */
+export interface IncomingShare {
+  id: number;
+  text: string;
+  file: File | null;
+}
+
+type ImageInput = { mimeType: string; data: string; preview: string };
+
+export function AssistantSheet({
+  open,
+  onOpenChange,
+  incoming,
+  onIncomingHandled,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  incoming?: IncomingShare | null;
+  onIncomingHandled?: () => void;
+}) {
   const { data, today } = useLife();
   const apply = useApplyDrafts();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [image, setImage] = useState<{ mimeType: string; data: string; preview: string } | null>(null);
+  const [image, setImage] = useState<ImageInput | null>(null);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<Status>({ configured: null });
   const listRef = useRef<HTMLDivElement>(null);
@@ -198,12 +249,12 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
 
   const update = (m: Message) => setMessages((list) => list.map((x) => (x.id === m.id ? m : x)));
 
-  const send = async (text: string) => {
+  const send = async (text: string, imageOverride?: ImageInput | null) => {
     const message = text.trim();
-    if ((!message && !image) || loading) return;
-    const userMsg: Message = { id: nextId(), role: "user", text: message || "(이미지)", image: image?.preview };
+    const img = imageOverride !== undefined ? imageOverride : image;
+    if ((!message && !img) || loading) return;
+    const userMsg: Message = { id: nextId(), role: "user", text: message || "(이미지)", image: img?.preview };
     const history = messages.map((m) => ({ role: m.role, text: m.text }));
-    const img = image;
     setMessages((list) => [...list, userMsg]);
     setInput("");
     setImage(null);
@@ -258,6 +309,30 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
       toast.error(e instanceof Error ? e.message : "이미지를 읽지 못했어요");
     }
   };
+
+  /* 공유받은 사진 · 글: 창이 열리면 한 번만 바로 보낸다 */
+  const sendRef = useRef(send);
+  useEffect(() => {
+    sendRef.current = send;
+  });
+  const handledShare = useRef<number | null>(null);
+  useEffect(() => {
+    if (!open || !incoming || handledShare.current === incoming.id) return;
+    handledShare.current = incoming.id;
+    onIncomingHandled?.();
+    void (async () => {
+      let img: ImageInput | null = null;
+      if (incoming.file) {
+        try {
+          img = await downscaleImage(incoming.file);
+        } catch (e) {
+          toast.error(e instanceof Error ? e.message : "공유받은 이미지를 읽지 못했어요");
+        }
+      }
+      const text = incoming.text || (img ? "이 사진 내용을 앱에 기록해줘" : "");
+      if (text || img) void sendRef.current(text, img);
+    })();
+  }, [open, incoming, onIncomingHandled]);
 
   /* 음성: 말하는 동안 입력창에 받아쓰고, 멈추면 바로 보낸다 */
   const speech = useSpeechInput({
@@ -324,15 +399,7 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               {messages.map((m) => (
                 <Bubble key={m.id} msg={m} onUpdate={update} />
               ))}
-              {loading ? (
-                <li className="flex gap-2" aria-label="답변 작성 중">
-                  <span className="size-7 shrink-0 rounded-full bg-surface-2" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-3/4" />
-                    <Skeleton className="h-4 w-1/2" />
-                  </div>
-                </li>
-              ) : null}
+              {loading ? <ThinkingBubble /> : null}
             </ul>
           )}
         </div>

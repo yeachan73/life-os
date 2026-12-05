@@ -13,6 +13,11 @@ export interface LifeRepository {
   save(data: AppData, opts?: { force?: boolean }): Promise<void>;
   /** 대기 중인 저장을 즉시 보낸다 (화면을 떠날 때) */
   flush?(): Promise<void>;
+  /**
+   * 다른 기기 · 알림 버튼이 저장한 더 새 문서가 있으면 돌려준다 (대기 중인 내 저장이 있으면 undefined).
+   * 화면에 반영할 때만 commit()을 불러 기준 버전을 옮긴다.
+   */
+  pull?(): Promise<{ data: AppData; commit: () => void } | undefined>;
   clear(): Promise<void>;
 }
 
