@@ -971,7 +971,7 @@ export const localStorageRepository: LifeRepository = {
 
 /**
  * 구현체 교체 지점.
- * Supabase 환경변수가 있으면 `life_os_state` 1행 jsonb 저장소(로그인 · 화이트리스트 필수),
+ * Supabase 환경변수가 있으면 `household_state` 공간별 jsonb 저장소(로그인 · 허용 목록 필수),
  * 없으면 기존 localStorage 로컬 모드.
  */
 export function getRepository(): LifeRepository {

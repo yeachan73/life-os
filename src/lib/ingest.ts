@@ -7,6 +7,7 @@
  */
 import type { CardPromoStatus, ExpenseCategory, FamilyEventCategory, ISODate } from "@/types";
 import { addDays, fromISO, nextWeekday } from "@/lib/date";
+import { coerceFields, entitySpec, type EntityKey } from "@/lib/ai/entities";
 
 export type IngestAction =
   | { type: "ADD_EXPENSE"; title: string; amount: number; category: ExpenseCategory; date: ISODate; cardName?: string }
@@ -19,7 +20,15 @@ export type IngestAction =
   | { type: "USE_GIFTICON"; brand: string; item?: string }
   | { type: "SET_CARD_STATUS"; cardName: string; status: CardPromoStatus }
   | { type: "SCHEDULE_MILESTONE"; milestoneKey: string; title: string; date: ISODate; time?: string }
-  | { type: "ADD_HOBBY_SESSION"; hobbyName: string; title: string; date: ISODate; time?: string };
+  | { type: "ADD_HOBBY_SESSION"; hobbyName: string; title: string; date: ISODate; time?: string }
+  /*
+   * 범용 액션 — 앱의 모든 데이터 종류(lib/ai/entities.ts)를 추가 · 수정 · 삭제 · 기록한다.
+   * target · parent는 이름(목록의 한 줄 설명)으로 오고, 클라이언트가 실제 항목에 연결한다.
+   */
+  | { type: "CREATE"; entity: EntityKey; parent?: string; fields: Record<string, unknown> }
+  | { type: "UPDATE"; entity: EntityKey; target?: string; parent?: string; fields: Record<string, unknown> }
+  | { type: "DELETE"; entity: EntityKey; target: string; parent?: string }
+  | { type: "LOG"; entity: EntityKey; target: string; date: ISODate; value?: number; note?: string; undo?: boolean };
 
 export type IngestType = IngestAction["type"];
 
@@ -34,7 +43,21 @@ export const INGEST_TYPE_LABEL: Record<IngestType, string> = {
   SET_CARD_STATUS: "카드 상태 변경",
   SCHEDULE_MILESTONE: "육아 일정 예약",
   ADD_HOBBY_SESSION: "취미 일정",
+  CREATE: "추가",
+  UPDATE: "수정",
+  DELETE: "삭제",
+  LOG: "기록",
 };
+
+/** 액션 한 건의 제목 (범용 액션은 "지출 추가"처럼 종류를 붙인다) */
+export function actionLabel(a: IngestAction): string {
+  if (a.type === "CREATE" || a.type === "UPDATE" || a.type === "DELETE" || a.type === "LOG") {
+    const spec = entitySpec(a.entity);
+    if (a.type === "LOG") return `${spec?.label ?? a.entity} ${a.undo ? "기록 취소" : (spec?.log?.label ?? "기록")}`;
+    return `${spec?.label ?? a.entity} ${INGEST_TYPE_LABEL[a.type]}`;
+  }
+  return INGEST_TYPE_LABEL[a.type];
+}
 
 /** 서버에 함께 보내는 최소 맥락 (이름만 — 금액 · 메모 등은 보내지 않는다) */
 export interface IngestContext {
@@ -69,15 +92,42 @@ const num = (v: unknown) => {
 };
 
 /** LLM · 외부 입력을 검증된 액션으로 — 형식이 틀린 항목은 버린다 */
-export function sanitizeActions(raw: unknown, today: ISODate): IngestAction[] {
+/**
+ * 모델이 흔히 어기는 형식을 흡수한다: 필드를 fields 대신 title · date · time · amount 같은 평평한 칸에 넣은 경우.
+ * 같은 이름의 필드가 있으면 그대로, 없으면 종류의 대표 필드(첫 필수 글자 · 날짜 · 시각 · 금액)로 옮긴다.
+ */
+function flatFallback(spec: NonNullable<ReturnType<typeof entitySpec>>, o: Record<string, unknown>, creating: boolean): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const skip = new Set(["type", "entity", "target", "parent", "fields", "fieldsJson", "undo"]);
+  for (const [k, v] of Object.entries(o)) {
+    if (skip.has(k) || v === undefined || v === "" || v === 0) continue;
+    if (spec.fields.some((f) => f.key === k)) out[k] = v;
+  }
+  // 수정할 때는 같은 이름의 필드만 (title에 대상 이름을 다시 적는 경우가 많아 대표 필드로 옮기지 않는다)
+  if (!creating) return out;
+  const first = (pred: (f: (typeof spec.fields)[number]) => boolean) => spec.fields.find((f) => pred(f) && !(f.key in out));
+  const alias = (src: unknown, pred: (f: (typeof spec.fields)[number]) => boolean) => {
+    if (src === undefined || src === "" || src === 0) return;
+    const f = first(pred);
+    if (f) out[f.key] = src;
+  };
+  if (!spec.fields.some((f) => f.key === "title")) alias(o.title, (f) => f.type === "text" && !!f.required);
+  if (!spec.fields.some((f) => f.key === "name")) alias(o.name, (f) => f.type === "text" && !!f.required);
+  if (!spec.fields.some((f) => f.key === "date")) alias(o.date, (f) => f.type === "date" && !!f.required);
+  if (!spec.fields.some((f) => f.key === "time")) alias(o.time, (f) => f.type === "time");
+  if (!spec.fields.some((f) => f.key === "amount")) alias(o.amount ?? o.value, (f) => f.type === "money");
+  return out;
+}
+
+export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISODate): IngestAction[] {
   if (!Array.isArray(raw)) return [];
   const out: IngestAction[] = [];
-  for (const r of raw.slice(0, 10)) {
+  for (const r of raw.slice(0, 20)) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
     switch (o.type) {
       case "ADD_EXPENSE": {
-        const amount = num(o.amount);
+        const amount = num(o.amount) ?? num(o.value);
         const title = str(o.title) || str(o.merchant);
         if (!amount || !title) break;
         out.push({
@@ -85,7 +135,7 @@ export function sanitizeActions(raw: unknown, today: ISODate): IngestAction[] {
           title,
           amount,
           category: EXPENSE_CATEGORIES.includes(o.category as ExpenseCategory) ? (o.category as ExpenseCategory) : guessCategory(title),
-          date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : today,
+          date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today),
           cardName: str(o.cardName, 40) || undefined,
         });
         break;
@@ -121,13 +171,13 @@ export function sanitizeActions(raw: unknown, today: ISODate): IngestAction[] {
       case "COMPLETE_CYCLE": {
         const careName = str(o.careName) || str(o.title);
         if (!careName) break;
-        out.push({ type: "COMPLETE_CYCLE", careName, date: isDate(o.date) && o.date <= today ? o.date : today });
+        out.push({ type: "COMPLETE_CYCLE", careName, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today) });
         break;
       }
       case "CHECK_HABIT": {
         const habitTitle = str(o.habitTitle) || str(o.title);
         if (!habitTitle) break;
-        out.push({ type: "CHECK_HABIT", habitTitle, date: isDate(o.date) && o.date <= today ? o.date : today });
+        out.push({ type: "CHECK_HABIT", habitTitle, date: isDate(o.date) && o.date <= today ? o.date : (fallbackDate ?? today) });
         break;
       }
       case "USE_GIFTICON": {
@@ -154,6 +204,57 @@ export function sanitizeActions(raw: unknown, today: ISODate): IngestAction[] {
         if (!hobbyName || !isDate(o.date) || o.date < today) break;
         const time = str(o.time, 5);
         out.push({ type: "ADD_HOBBY_SESSION", hobbyName, title: str(o.title) || hobbyName, date: o.date, time: HHMM.test(time) ? time : undefined });
+        break;
+      }
+      case "CREATE":
+      case "UPDATE":
+      case "DELETE":
+      case "LOG": {
+        const spec = entitySpec(str(o.entity, 40));
+        if (!spec) break;
+        const target = str(o.target, 120);
+        const parent = str(o.parent, 120) || undefined;
+        if (spec.parent && !parent && o.type !== "UPDATE" && o.type !== "DELETE") break;
+        if (o.type === "LOG") {
+          if (!spec.log || !target) break;
+          const value = typeof o.value === "number" && Number.isFinite(o.value) ? o.value : undefined;
+          if (spec.log.value && value === undefined && o.undo !== true) break;
+          out.push({ type: "LOG", entity: spec.key, target, date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today), value, note: str(o.note, 120) || undefined, undo: o.undo === true || undefined });
+          break;
+        }
+        if (o.type === "DELETE") {
+          if (spec.singleton || !target) break;
+          out.push({ type: "DELETE", entity: spec.key, target, parent });
+          break;
+        }
+        let rawFields: unknown = o.fields;
+        // Gemini는 [{key, value}] 목록으로 보낸다 → 객체로 ("null"은 지우기)
+        if (Array.isArray(o.fields)) {
+          rawFields = Object.fromEntries(
+            (o.fields as { key?: unknown; value?: unknown }[])
+              .filter((f) => f && typeof f.key === "string")
+              .map((f) => [f.key as string, f.value === "null" ? null : f.value]),
+          );
+        } else if (typeof o.fieldsJson === "string") {
+          try {
+            rawFields = JSON.parse(o.fieldsJson);
+          } catch {
+            rawFields = undefined;
+          }
+        }
+        const given = { ...(rawFields && typeof rawFields === "object" ? (rawFields as Record<string, unknown>) : {}) };
+        // 한 필드만 바꿀 때의 간단한 형식: field + newValue
+        if (typeof o.field === "string" && o.newValue !== undefined && !(o.field in given)) given[o.field] = o.newValue === "null" ? null : o.newValue;
+        const fields = coerceFields(spec, { ...flatFallback(spec, o, o.type === "CREATE"), ...given });
+        if (!Object.keys(fields).length) break;
+        if (o.type === "CREATE") {
+          if (spec.singleton && spec.key !== "child") break;
+          if (spec.key === "milestones") break;
+          out.push({ type: "CREATE", entity: spec.key, parent, fields });
+        } else {
+          if (!spec.singleton && !target) break;
+          out.push({ type: "UPDATE", entity: spec.key, target: target || undefined, parent, fields });
+        }
         break;
       }
       case "ADD_SCHEDULE": {

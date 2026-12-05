@@ -74,7 +74,13 @@ export async function callGemini<T>(opts: CallOpts): Promise<{ data: T; model: s
   try {
     return { data: await callOnce<T>(opts), model: opts.model };
   } catch (error) {
-    if (opts.model === FALLBACK_MODEL || !retryable(error)) throw error;
+    if (!retryable(error)) throw error;
+    // 이미 대체 모델이면: 일시 혼잡(503 등)일 때만 잠깐 쉬고 한 번 더
+    if (opts.model === FALLBACK_MODEL) {
+      if (!(error instanceof GeminiHttpError && (error.status >= 500 || error.status === 429))) throw error;
+      await new Promise((r) => setTimeout(r, 800));
+      return { data: await callOnce<T>({ ...opts, timeoutMs: Math.min(opts.timeoutMs ?? 20_000, 20_000) }), model: opts.model };
+    }
     console.warn(`[gemini] ${opts.model} unavailable, retrying with ${FALLBACK_MODEL}:`, error instanceof Error ? error.message : error);
     return { data: await callOnce<T>({ ...opts, model: FALLBACK_MODEL, timeoutMs: Math.min(opts.timeoutMs ?? 20_000, 20_000) }), model: FALLBACK_MODEL };
   }

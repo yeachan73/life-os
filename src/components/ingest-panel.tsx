@@ -67,7 +67,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
       });
       const json = (await res.json()) as IngestResponse & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "분석에 실패했어요");
-      setDrafts(json.actions.map((a) => toDraft(a, data)));
+      setDrafts(json.actions.map((a) => toDraft(a, data, today)));
       setResult({ source: json.source, note: json.note });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "분석에 실패했어요", { description: "잠시 뒤 다시 시도하거나 직접 입력 탭을 이용해주세요." });
@@ -77,7 +77,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
   };
 
   const included = drafts.filter((d) => d.include);
-  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data));
+  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data, today));
 
   return (
     <div className="space-y-4">

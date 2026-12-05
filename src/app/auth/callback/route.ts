@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { isEmailAllowed } from "@/lib/supabase/allowlist";
+import { isSessionAllowed } from "@/lib/supabase/allowlist";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
 /** 매직 링크로 돌아온 요청 — code를 세션으로 바꾸고 화이트리스트를 확인한다 */
@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   const supabase = await createSupabaseServer();
   const { data, error } = await supabase.auth.exchangeCodeForSession(code);
   if (error || !data.user) return NextResponse.redirect(new URL("/login?error=link", url));
-  if (!isEmailAllowed(data.user.email)) {
+  if (!(await isSessionAllowed(supabase))) {
     await supabase.auth.signOut();
     return NextResponse.redirect(new URL("/login?error=not_allowed", url));
   }

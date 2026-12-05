@@ -87,7 +87,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
   const open = result?.open ?? true;
 
   // 결과가 바뀌면 제안 카드를 새로 만든다 (렌더 중 파생 — 편집 상태는 같은 결과 동안 유지)
-  const currentDrafts = result && drafts?.at === result.generatedAt ? drafts.list : (result?.actions ?? []).map((a) => toDraft(a, data));
+  const currentDrafts = result && drafts?.at === result.generatedAt ? drafts.list : (result?.actions ?? []).map((a) => toDraft(a, data, today));
   const setCurrent = (list: Draft[]) => result && setDrafts({ at: result.generatedAt, list });
 
   const analyze = async () => {
@@ -111,7 +111,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
   };
 
   const included = currentDrafts.filter((d) => d.include);
-  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data));
+  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data, today));
 
   return (
     <Card className="p-0 md:p-0">
@@ -122,8 +122,14 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold text-ink-3">AI 심층 큐레이션</p>
           <h2 className="text-[16px] font-bold text-ink">{meta.title}</h2>
-          {!result ? <p className="mt-1 text-[13px] leading-relaxed text-ink-3">{meta.focus}</p> : !open ? <p className="mt-1 line-clamp-1 text-[13px] text-ink-3 tabular-nums">{result.summary}</p> : null}
+          {!result ? <p className="mt-1 hidden text-[13px] leading-relaxed text-ink-3 md:block">{meta.focus}</p> : !open ? <p className="mt-1 line-clamp-1 text-[13px] text-ink-3 tabular-nums">{result.summary}</p> : null}
         </div>
+        {!result && !loading ? (
+          // 모바일: 설명 · 큰 버튼 대신 머리 줄 오른쪽 버튼 하나로 (첫 화면 공간 절약)
+          <Button variant="outline" size="sm" className="shrink-0 self-center md:hidden" onClick={analyze}>
+            받기
+          </Button>
+        ) : null}
         {result ? (
           <Button variant="ghost" size="icon" className="size-11 shrink-0 text-ink-3" aria-expanded={open} aria-label={open ? "큐레이션 접기" : "큐레이션 펼치기"} onClick={() => writeCache(domain, { ...result, open: !open })}>
             <ChevronDown strokeWidth={1.75} className={cn("transition-transform", open && "rotate-180")} />
@@ -132,7 +138,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
       </div>
 
       {!result ? (
-        <div className="px-4 pb-4 md:px-5 md:pb-5">
+        <div className={cn("px-4 pb-4 md:block md:px-5 md:pb-5", !loading && "hidden")}>
           {loading ? (
             <div className="space-y-2" aria-busy="true" aria-label="분석 중">
               <Skeleton className="h-4 w-full" />
@@ -140,7 +146,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
               <Skeleton className="h-16 w-full rounded-xl" />
             </div>
           ) : (
-            <Button className="w-full md:w-auto" onClick={analyze}>
+            <Button className="w-auto" onClick={analyze}>
               <ScanSearch strokeWidth={1.75} />
               AI 큐레이션 받기
             </Button>
@@ -149,7 +155,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
       ) : open ? (
         <div className={cn("animate-in fade-in-0 space-y-4 px-4 pb-4 duration-150 md:px-5 md:pb-5", loading && "opacity-50")} aria-busy={loading}>
           <p className="text-[15px] leading-relaxed text-ink tabular-nums">{result.summary}</p>
-          <ol className="grid gap-2 md:grid-cols-3">
+          <ol className="grid grid-cols-1 gap-2 md:grid-cols-3">
             {result.priorities.map((p, i) => (
               <li key={i} className="flex min-w-0 gap-2.5 rounded-xl bg-surface-2/60 p-3">
                 <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-bold text-background tabular-nums">{i + 1}</span>
@@ -168,7 +174,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
                 className="w-full md:w-auto"
                 disabled={!canApply}
                 onClick={() => {
-                  if (apply(included) > 0) {
+                  if (apply(included).count > 0) {
                     // 반영한 제안은 카드에서 빼고 나머지만 캐시에 남긴다
                     const rest = currentDrafts.filter((d) => !d.include).map((d) => d.action);
                     writeCache(domain, { ...result, actions: rest });

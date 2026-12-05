@@ -6,6 +6,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
+import { useKeyboardInset } from "@/lib/use-keyboard-inset"
 
 function Dialog({
   ...props
@@ -51,10 +52,16 @@ function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
 }) {
+  // 모바일 키보드가 올라오면 가운데 정렬 대신 위쪽에 붙이고 보이는 높이만큼만 써서 입력칸이 가려지지 않게
+  const inset = useKeyboardInset()
+  const style = inset
+    ? { ...props.style, top: "max(env(safe-area-inset-top), 12px)", translate: "-50% 0", maxHeight: `calc(100dvh - ${inset}px - 24px)` }
+    : props.style
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -65,6 +72,14 @@ function DialogContent({
           className
         )}
         {...props}
+        style={style}
+        onOpenAutoFocus={(e) => {
+          onOpenAutoFocus?.(e)
+          // 터치 기기: 열자마자 첫 입력칸에 포커스하면 키보드가 화면을 덮는다 → 창 자체에 포커스
+          if (e.defaultPrevented || !window.matchMedia("(pointer: coarse)").matches) return
+          e.preventDefault()
+          ;(e.currentTarget as HTMLElement | null)?.focus?.()
+        }}
       >
         {children}
         {showCloseButton && (

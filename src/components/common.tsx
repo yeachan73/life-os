@@ -247,7 +247,7 @@ export function PageSkeleton({ title }: { title: string }) {
           </div>
         ))}
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         <CardSkeleton lines={4} />
         <CardSkeleton lines={4} />
       </div>

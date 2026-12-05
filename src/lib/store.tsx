@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MilestoneState, Suggestion } from "@/types";
+import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MilestoneState, Profile, Suggestion } from "@/types";
 import { createEmptyData, createSeedData, getRepository, parseAppData, readLocalData } from "@/lib/storage";
 import { LoadError, SaveConflictError } from "@/lib/repository";
 import { addDays, todayISO } from "@/lib/date";
@@ -61,6 +61,8 @@ interface LifeStore {
   restore: <K extends CollectionKey>(key: K, item: ItemOf<K>, index?: number) => void;
   patch: <K extends CollectionKey>(key: K, id: ID, fn: (item: ItemOf<K>) => ItemOf<K>) => void;
   setBudget: (amount: number) => void;
+  /** 이름 · 예산 등 프로필 일부 변경 (AI 비서용) */
+  setProfile: (patch: Partial<Profile>) => void;
   /* 도메인 액션 */
   completeCare: (id: ID) => CareItem | undefined;
   toggleFamilyChecklist: (eventId: ID, itemId: ID) => void;
@@ -89,7 +91,7 @@ interface LifeStore {
   importLocalData: () => { ok: true } | { ok: false; error: string };
   /** 대기 중인 저장을 즉시 보낸다 (로그아웃 직전) */
   flushSaves: () => Promise<void>;
-  /** local: 이 기기 전용 / cloud: Supabase 공유 저장소 */
+  /** local: 이 기기 전용 / cloud: Supabase 내 공간 */
   storageMode: "local" | "cloud";
   /** 저장소를 읽지 못했을 때 사유 (이 상태에서는 저장하지 않는다) */
   loadError: string | null;
@@ -285,6 +287,8 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
     (amount: number) => update((d) => ({ ...d, profile: { ...d.profile, monthlyBudget: amount } })),
     [update],
   );
+
+  const setProfile = useCallback((p: Partial<Profile>) => update((d) => ({ ...d, profile: { ...d.profile, ...p } })), [update]);
 
   const completeCare = useCallback(
     (id: ID) => {
@@ -518,6 +522,7 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       restore,
       patch,
       setBudget,
+      setProfile,
       completeCare,
       toggleFamilyChecklist,
       toggleHabit,
@@ -558,6 +563,7 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       restore,
       patch,
       setBudget,
+      setProfile,
       completeCare,
       toggleFamilyChecklist,
       toggleHabit,

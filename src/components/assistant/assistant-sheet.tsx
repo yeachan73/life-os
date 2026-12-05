@@ -1,15 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, Check, ImagePlus, RotateCcw, X } from "lucide-react";
+import { ArrowUp, Bot, Check, ImagePlus, Mic, RotateCcw, Square, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DraftList, draftIssue, toDraft, useApplyDrafts, type Draft } from "@/components/action-drafts";
 import { SUGGESTED_QUESTIONS } from "@/lib/ai/assistant-rules";
-import { buildSnapshot } from "@/lib/ai/snapshot";
+import { buildSnapshot, privacyNames } from "@/lib/ai/snapshot";
+import { BATCH, buildEntityIndex, dropUnresolvedDuplicates, linkBatchParents } from "@/lib/ai/generic-actions";
+import { redactNamesDeep } from "@/lib/ai/privacy";
 import { getAiSettings, useAiSettings } from "@/lib/ai-settings";
+import { useSpeechInput } from "@/lib/speech";
 import { modelLabel } from "@/lib/ai/models";
 import { downscaleImage } from "@/lib/image";
 import { useLife } from "@/lib/store";
@@ -22,8 +25,10 @@ interface Message {
   text: string;
   image?: string;
   drafts?: Draft[];
-  /** 제안 카드 처리 결과 */
+  /** 제안 카드 처리 결과 (남은 확인 카드 기준) */
   resolved?: "applied" | "dismissed";
+  /** 이미 반영한 묶음들 (바로 반영 · 직접 반영) — 대화에서 되돌릴 수 있다 */
+  applied?: { lines: string[]; undo: () => void; undone?: boolean }[];
   source?: ChatResponse["source"];
 }
 
@@ -50,40 +55,90 @@ function StatusPill({ status }: { status: Status }) {
   );
 }
 
+/** 반영한 내용 요약 + 대화에서 되돌리기 (알림이 사라진 뒤에도) */
+function AppliedSummary({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => void }) {
+  if (!msg.applied?.length) return null;
+  return (
+    <div className="mt-2 space-y-2">
+      {msg.applied.map((batch, i) => (
+        <div key={i} className="rounded-xl border border-line bg-surface p-3">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
+            <Check strokeWidth={1.75} className="size-4 text-good" />
+            {batch.undone ? "되돌렸어요" : <span className="tabular-nums">{batch.lines.length}건 반영했어요</span>}
+          </p>
+          <ul className={cn("mt-1.5 space-y-0.5 text-[13px] leading-relaxed text-ink-3 tabular-nums", batch.undone && "line-through")}>
+            {batch.lines.map((l, j) => (
+              <li key={j} className="truncate">
+                {l}
+              </li>
+            ))}
+          </ul>
+          {!batch.undone ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="mt-1 -ml-2 h-11 text-ink-3"
+              onClick={() => {
+                batch.undo();
+                toast("반영한 내용을 되돌렸어요");
+                onUpdate({ ...msg, applied: msg.applied!.map((b, k) => (k === i ? { ...b, undone: true } : b)) });
+              }}
+            >
+              <Undo2 strokeWidth={1.75} />
+              되돌리기
+            </Button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function ProposalBlock({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => void }) {
-  const { data } = useLife();
+  const { data, today } = useLife();
   const apply = useApplyDrafts();
   const drafts = msg.drafts ?? [];
-  if (!drafts.length) return null;
+  if (!drafts.length) return <AppliedSummary msg={msg} onUpdate={onUpdate} />;
   if (msg.resolved) {
     return (
-      <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-3">
-        <Check strokeWidth={1.75} className="size-4" />
-        {msg.resolved === "applied" ? "반영했어요 · 되돌리기는 알림에서" : "넘어갔어요"}
-      </p>
+      <>
+        <AppliedSummary msg={msg} onUpdate={onUpdate} />
+        {msg.resolved === "dismissed" ? (
+          <p className="mt-2 flex items-center gap-1.5 text-[13px] text-ink-3">
+            <Check strokeWidth={1.75} className="size-4" />
+            넘어갔어요
+          </p>
+        ) : null}
+      </>
     );
   }
   const included = drafts.filter((d) => d.include);
-  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data));
+  const canApply = included.length > 0 && included.every((d) => !draftIssue(d, data, today));
+  const hasDelete = included.some((d) => d.action.type === "DELETE");
   return (
-    <div className="mt-3 space-y-2">
-      <p className="text-[12px] font-semibold text-ink-3">실행 제안 · 고친 뒤 반영할 수 있어요</p>
-      <DraftList drafts={drafts} onChange={(next) => onUpdate({ ...msg, drafts: next })} />
-      <div className="grid grid-cols-[auto_1fr] gap-2">
-        <Button variant="ghost" className="text-ink-3" onClick={() => onUpdate({ ...msg, resolved: "dismissed" })}>
-          넘어가기
-        </Button>
-        <Button
-          disabled={!canApply}
-          onClick={() => {
-            if (apply(included) > 0) onUpdate({ ...msg, resolved: "applied" });
-          }}
-        >
-          <Check strokeWidth={1.75} />
-          {included.length ? <span className="tabular-nums">반영하기 ({included.length}건)</span> : "반영할 항목을 골라주세요"}
-        </Button>
+    <>
+      <AppliedSummary msg={msg} onUpdate={onUpdate} />
+      <div className="mt-3 space-y-2">
+        <p className="text-[12px] font-semibold text-ink-3">{hasDelete ? "삭제는 확인 후 반영해요" : "확인이 필요해요 · 고친 뒤 반영할 수 있어요"}</p>
+        <DraftList drafts={drafts} onChange={(next) => onUpdate({ ...msg, drafts: next })} />
+        <div className="grid grid-cols-[auto_1fr] gap-2">
+          <Button variant="ghost" className="text-ink-3" onClick={() => onUpdate({ ...msg, resolved: "dismissed" })}>
+            넘어가기
+          </Button>
+          <Button
+            disabled={!canApply}
+            variant={hasDelete ? "destructive" : "default"}
+            onClick={() => {
+              const r = apply(included, { quiet: true });
+              if (r.count > 0) onUpdate({ ...msg, resolved: "applied", applied: [...(msg.applied ?? []), { lines: r.lines, undo: r.undo }] });
+            }}
+          >
+            <Check strokeWidth={1.75} />
+            {included.length ? <span className="tabular-nums">반영하기 ({included.length}건)</span> : "반영할 항목을 골라주세요"}
+          </Button>
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -115,6 +170,7 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
 /** AI 비서 — 모바일: 풀스크린 시트 / PC: 오른쪽 슬라이드 패널 */
 export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
   const { data, today } = useLife();
+  const apply = useApplyDrafts();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [image, setImage] = useState<{ mimeType: string; data: string; preview: string } | null>(null);
@@ -160,17 +216,30 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           message,
           image: img ? { mimeType: img.mimeType, data: img.data } : undefined,
           history,
-          snapshot: buildSnapshot(data, today),
+          snapshot: { ...buildSnapshot(data, today), index: redactNamesDeep(buildEntityIndex(data, today), privacyNames(data)) },
           model: getAiSettings().fastModel,
         }),
       });
       const json = (await res.json()) as ChatResponse & { error?: string };
       if (!res.ok) throw new Error(json.error ?? "답변을 받지 못했어요");
       setStatus({ configured: json.aiStatus !== "no-key", lastError: json.aiStatus === "gemini-error", model: json.model });
-      setMessages((list) => [
-        ...list,
-        { id: nextId(), role: "assistant", text: json.reply, source: json.source, drafts: json.proposedActions.map((a) => toDraft(a, data)) },
-      ]);
+      const drafts = dropUnresolvedDuplicates(linkBatchParents(json.proposedActions.map((a) => toDraft(a, data, today))));
+      const reply: Message = { id: nextId(), role: "assistant", text: json.reply, source: json.source, drafts };
+      // 바로 반영: 문제없는 항목은 즉시 저장하고, 삭제 · 확인이 필요한 항목만 카드로 남긴다
+      // 규칙 기반 예비 엔진(키 없음 · Gemini 실패)의 결과는 정확도가 낮아 항상 확인 후 반영한다
+      if (getAiSettings().autoApply && json.source === "gemini" && drafts.length) {
+        const ready = drafts.filter((d) => d.action.type !== "DELETE" && !draftIssue(d, data, today));
+        const readyKeys = new Set(ready.map((d) => d.key));
+        // 새 부모(예: 새 여행)가 확인 대기로 남으면 그 안에 넣을 항목도 함께 남긴다
+        const auto = ready.filter((d) => !d.parentId.startsWith(BATCH) || readyKeys.has(d.parentId.slice(BATCH.length)));
+        if (auto.length) {
+          const r = apply(auto, { quiet: true });
+          const autoKeys = new Set(auto.map((d) => d.key));
+          reply.drafts = drafts.filter((d) => !autoKeys.has(d.key));
+          if (r.count > 0) reply.applied = [{ lines: r.lines, undo: r.undo }];
+        }
+      }
+      setMessages((list) => [...list, reply]);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "답변을 받지 못했어요";
       toast.error(msg);
@@ -190,14 +259,29 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
     }
   };
 
+  /* 음성: 말하는 동안 입력창에 받아쓰고, 멈추면 바로 보낸다 */
+  const speech = useSpeechInput({
+    onText: (t) => setInput(t),
+    onEnd: (t) => {
+      if (t.trim()) void send(t);
+    },
+    onError: (m) => toast.error(m),
+  });
+
+  // 창을 닫으면 듣던 음성은 보내지 않고 멈춘다
+  const { cancel: cancelSpeech } = speech;
+  useEffect(() => {
+    if (!open) cancelSpeech();
+  }, [open, cancelSpeech]);
+
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent aria-describedby="assistant-desc" className="h-[100dvh] max-h-[100dvh] rounded-t-none md:rounded-l-2xl">
-        <div className="border-b border-line px-5 pt-[max(env(safe-area-inset-top),8px)] pb-3 md:pt-4">
-          <div className="flex items-center gap-2 pr-10">
+      <SheetContent aria-describedby="assistant-desc" className="h-[92dvh] md:h-auto">
+        <div data-sheet-drag className="touch-none border-b border-line px-5 pb-3 md:pt-4">
+          <div className="flex min-h-11 items-center gap-2 pr-11">
             <SheetTitle className="text-[19px] font-bold text-ink">AI 비서</SheetTitle>
             {messages.length ? (
-              <Button variant="ghost" size="sm" className="ml-auto text-ink-3" onClick={() => setMessages([])}>
+              <Button variant="ghost" size="sm" className="ml-auto text-ink-3" disabled={loading} onClick={() => setMessages([])}>
                 <RotateCcw strokeWidth={1.75} />새 대화
               </Button>
             ) : null}
@@ -205,32 +289,35 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <SheetDescription id="assistant-desc" className="mt-0.5">
             <StatusPill status={status} />
           </SheetDescription>
-          <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-0.5 [scrollbar-width:none]" role="list" aria-label="추천 질문">
-            {SUGGESTED_QUESTIONS.map((q) => (
-              <button
-                key={q}
-                type="button"
-                role="listitem"
-                disabled={loading}
-                onClick={() => void send(q)}
-                className="h-11 shrink-0 rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink-2 transition-transform active:scale-[0.98] disabled:opacity-50"
-              >
-                {q}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           {messages.length === 0 ? (
-            <div className="mx-auto max-w-sm py-8 text-center">
-              <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-surface-2 text-ink-2">
-                <Bot strokeWidth={1.75} className="size-6" />
-              </span>
-              <p className="mt-3 text-[16px] font-semibold text-ink">무엇이든 물어보거나 시켜보세요</p>
-              <p className="mt-1 text-[14px] leading-relaxed text-ink-3">
-                6개 탭 데이터를 읽고 답해요. &ldquo;오늘 일본어 공부 체크해 줘&rdquo;, 카드 승인 문자, 기프티콘 이미지를 보내면 반영 전에 확인 카드로 보여드려요.
-              </p>
+            <div className="mx-auto max-w-sm pt-4 pb-2">
+              <div className="text-center">
+                <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-surface-2 text-ink-2">
+                  <Bot strokeWidth={1.75} className="size-6" />
+                </span>
+                <p className="mt-3 text-[16px] font-semibold text-ink">말로 기록하고, 고치고, 지우세요</p>
+                <p className="mt-1 text-[14px] leading-relaxed text-ink-3">
+                  오른쪽 아래 <Mic strokeWidth={1.75} className="inline size-4 align-[-3px]" aria-label="마이크" /> 버튼을 누르고 &ldquo;점심 김밥 4,500원, 비타민 먹었어&rdquo;처럼 말하면 바로 반영돼요. 영수증 · 예약 화면 사진도 돼요.
+                </p>
+              </div>
+              <p className="mt-6 mb-2 text-[13px] font-semibold text-ink-3">이렇게 물어봐도 돼요</p>
+              <ul className="space-y-2" aria-label="추천 질문">
+                {SUGGESTED_QUESTIONS.map((q) => (
+                  <li key={q}>
+                    <button
+                      type="button"
+                      disabled={loading}
+                      onClick={() => void send(q)}
+                      className="flex min-h-11 w-full items-center rounded-xl border border-line bg-surface px-3.5 py-2 text-left text-[14px] text-ink-2 transition-transform active:scale-[0.98] disabled:opacity-50"
+                    >
+                      {q}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : (
             <ul className="space-y-4" aria-live="polite">
@@ -272,6 +359,12 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
               </Button>
             </div>
           ) : null}
+          {speech.listening ? (
+            <p className="mb-2 flex items-center gap-2 px-1 text-[13px] font-medium text-bad" role="status">
+              <span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />
+              듣고 있어요 · 다 말했으면 <Square strokeWidth={1.75} className="inline size-3.5" aria-label="정지" /> 버튼을 눌러 보내요
+            </p>
+          ) : null}
           <div className="flex items-end gap-1.5">
             <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => void takeFile(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
             <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-ink-3" aria-label="이미지 첨부" onClick={() => fileRef.current?.click()}>
@@ -293,17 +386,30 @@ export function AssistantSheet({ open, onOpenChange }: { open: boolean; onOpenCh
                 }
               }}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                // 모바일 키보드의 줄바꿈 키는 줄바꿈으로 두고, 보내기는 화살표 버튼으로
+                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) {
                   e.preventDefault();
                   void send(input);
                 }
               }}
-              placeholder="질문하거나 승인 문자를 붙여넣으세요"
-              className="max-h-32 min-h-11 flex-1 resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-[15px] leading-snug text-ink outline-none placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+              placeholder={speech.listening ? "듣고 있어요…" : "한 일을 알려주세요"}
+              readOnly={speech.listening}
+              className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-[16px] leading-snug text-ink outline-none placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
             />
-            <Button type="submit" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="보내기" disabled={loading || (!input.trim() && !image)}>
-              <ArrowUp strokeWidth={1.75} />
-            </Button>
+            {/* 오른쪽 주 버튼: 듣는 중 → 정지(보내기), 쓴 내용이 있으면 → 보내기, 비어 있으면 → 마이크 */}
+            {speech.listening ? (
+              <Button type="button" variant="destructive" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성 입력 끝내고 보내기" onClick={speech.stop}>
+                <Square strokeWidth={1.75} />
+              </Button>
+            ) : input.trim() || image ? (
+              <Button type="submit" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="보내기" disabled={loading}>
+                <ArrowUp strokeWidth={1.75} />
+              </Button>
+            ) : (
+              <Button type="button" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성으로 말하기" disabled={loading} onClick={speech.start}>
+                <Mic strokeWidth={1.75} />
+              </Button>
+            )}
           </div>
         </form>
       </SheetContent>

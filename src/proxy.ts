@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { isSupabaseConfigured, PUBLIC_PATHS, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/supabase/config";
-import { isEmailAllowed } from "@/lib/supabase/allowlist";
 
 /**
- * 1) Supabase 세션 쿠키를 갱신하고 2) 로그인 · 화이트리스트를 통과하지 못한 페이지 요청을 돌려보낸다.
+ * 1) Supabase 세션 쿠키를 갱신하고 2) 로그인하지 않은 페이지 요청을 /login으로 보낸다.
+ * 허용 목록(allowed_emails) 검사는 매 요청 DB를 부르지 않도록 여기서 하지 않는다:
+ * 데이터는 RLS가, AI API는 requireApiUser()가, 화면은 첫 로드(ensure_household)가 막는다.
  * API 라우트는 여기서 막지 않고 각 Route Handler의 `requireApiUser()`가 401을 반환한다 (리다이렉트 대신 JSON).
  * Supabase 환경변수가 없으면 아무것도 하지 않는다 (로컬 모드).
  */
@@ -38,14 +39,13 @@ export async function proxy(request: NextRequest) {
 
   const isPublic = PUBLIC_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   if (isPublic) {
-    if (path === "/login" && user && isEmailAllowed(user.email)) return redirect("/");
+    if (path === "/login" && user) return redirect("/");
     return response;
   }
   if (!user) {
     const next = path === "/" ? "" : `?next=${encodeURIComponent(path + request.nextUrl.search)}`;
     return redirect(`/login${next}`);
   }
-  if (!isEmailAllowed(user.email)) return redirect("/auth/signout?reason=not_allowed");
   return response;
 }
 

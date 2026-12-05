@@ -12,6 +12,6 @@ async function signOut(request: Request) {
   return NextResponse.redirect(new URL(reason === "not_allowed" ? "/login?error=not_allowed" : "/login", url), { status: 303 });
 }
 
-/** 화이트리스트 밖 계정은 proxy가 여기로 보내 세션을 지운 뒤 안내 화면으로 이동시킨다 */
+/** 허용 목록 밖 계정은 로그인 · 콜백 단계에서 여기로 보내 세션을 지운 뒤 안내 화면으로 이동시킨다 */
 export const GET = signOut;
 export const POST = signOut;

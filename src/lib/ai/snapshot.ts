@@ -73,6 +73,8 @@ export interface Snapshot {
     events: { title: string; category: string; date: ISODate; time?: string; days: number; pendingChecklist: number }[];
   };
   growth: { habits: SnapHabit[]; hobbies: SnapHobby[]; idle: { name: string; kind: "habit" | "hobby"; idleDays: number }[] };
+  /** AI 비서 전용: 종류별 지금 있는 항목의 한 줄 설명 (추가 · 수정 · 삭제 · 기록 대상 지정용, lib/ai/generic-actions) */
+  index?: Record<string, string[]>;
 }
 
 function weekdayCounts(dates: ISODate[], today: ISODate, days = 56): number[] {

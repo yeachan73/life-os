@@ -1,6 +1,7 @@
 import "server-only";
 import type { IngestContext, IngestType } from "@/lib/ingest";
 import { callGeminiJSON, type GeminiPart } from "@/lib/ai/gemini-core";
+import { ENTITY_KEYS } from "@/lib/ai/entities";
 
 const SYSTEM_PROMPT = `너는 개인 비서 앱 "Life OS"의 자동 수집기야. 사용자가 던져 넣은 텍스트(카드 승인 문자, 일상 문장)나 이미지(기프티콘, 이벤트 화면, 영수증)를 읽고 앱에 저장할 액션 목록으로 바꿔.
 
@@ -46,6 +47,20 @@ export function actionItemSchema(types: IngestType[]) {
       hobbyName: s,
       milestoneKey: s,
       status: s,
+      // 범용 액션 (CREATE · UPDATE · DELETE · LOG)
+      entity: { type: "STRING", enum: ENTITY_KEYS },
+      target: s,
+      parent: s,
+      fields: {
+        type: "ARRAY",
+        description: "CREATE · UPDATE의 필드 목록. key는 데이터 종류의 필드키, value는 문자열(숫자 · true/false · YYYY-MM-DD도 문자열로, 지우려면 \"null\")",
+        items: { type: "OBJECT", properties: { key: { type: "STRING" }, value: { type: "STRING" } }, required: ["key", "value"] },
+      },
+      field: { type: "STRING", description: "UPDATE에서 바꿀 필드가 하나일 때 그 필드키" },
+      newValue: { type: "STRING", description: "field의 새 값 (문자열)" },
+      value: { type: "NUMBER" },
+      note: s,
+      undo: { type: "BOOLEAN" },
     },
     required: ["type"],
   };

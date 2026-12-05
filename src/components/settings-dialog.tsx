@@ -10,7 +10,9 @@ import { Field, SelectField } from "@/components/form";
 import { modelLabel, modelsFor, type ModelPurpose } from "@/lib/ai/models";
 import { setAiSettings, useAiSettings } from "@/lib/ai-settings";
 import { useLife } from "@/lib/store";
+import { Switch } from "@/components/ui/switch";
 import { AccountSection } from "@/components/auth/account-section";
+import { HouseholdSection } from "@/components/auth/household-section";
 import { formatMD } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -52,6 +54,20 @@ function ModelSettings() {
           />
         </Field>
       ))}
+      <label htmlFor="ai-auto-apply" className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line pt-3">
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-medium text-ink-2">AI 비서 기록 바로 반영</span>
+          <span className="block text-[12px] leading-relaxed text-ink-3">말한 내용을 확인 카드 없이 바로 저장해요. 삭제는 항상 확인하고, 대화창 · 알림에서 되돌릴 수 있어요.</span>
+        </span>
+        <Switch
+          id="ai-auto-apply"
+          checked={settings.autoApply}
+          onCheckedChange={(v) => {
+            setAiSettings({ autoApply: v });
+            toast.success(v ? "AI 비서 기록을 바로 반영해요" : "AI 비서 기록을 확인한 뒤 반영해요");
+          }}
+        />
+      </label>
       <p className="text-[12px] leading-relaxed text-ink-3">API 키가 없으면 모델과 상관없이 로컬 규칙 기반으로 동작해요. `.env.local`에 GEMINI_API_KEY를 넣으면 바로 이 모델로 전환돼요.</p>
     </div>
   );
@@ -213,7 +229,7 @@ export function SettingsDialog({
         setConfirm(null);
         return;
       }
-      toast.success("이 기기의 로컬 데이터를 공유 저장소로 옮겼어요");
+      toast.success("이 기기의 로컬 데이터를 내 공간으로 옮겼어요");
     } else {
       const r = importBackup(confirm.json);
       if (!r.ok) {
@@ -232,7 +248,7 @@ export function SettingsDialog({
       : confirm?.type === "empty"
         ? "샘플을 포함한 모든 데이터를 지우고 빈 상태로 시작할까요?"
         : confirm?.type === "local"
-          ? "이 기기 브라우저에 남아 있는 로컬 데이터로 공유 저장소 내용을 바꿀까요?"
+          ? "이 기기 브라우저에 남아 있는 로컬 데이터로 내 공간의 내용을 바꿀까요?"
         : confirm?.type === "restore"
           ? `'${confirm.fileName}'의 내용으로 지금 데이터를 바꿀까요?`
           : "";
@@ -255,6 +271,7 @@ export function SettingsDialog({
         </DialogHeader>
 
         <AccountSection />
+        <HouseholdSection />
 
         <section className="space-y-2">
           <h3 className="text-sm font-semibold text-ink-2">화면 모드</h3>
@@ -294,7 +311,7 @@ export function SettingsDialog({
           <h3 className="text-sm font-semibold text-ink-2">데이터</h3>
           <p className="text-[13px] text-ink-3">
             {cloud
-              ? "데이터는 Supabase 공유 저장소에 저장되고, 등록된 가족 계정끼리 같은 내용을 봐요. 정기적으로 JSON 백업도 받아두세요."
+              ? "데이터는 내 공간에 저장되고, 같은 공간에 합류한 사람끼리만 같은 내용을 봐요. 정기적으로 JSON 백업도 받아두세요."
               : "모든 데이터는 이 기기의 브라우저(localStorage)에만 저장돼요. 기기를 바꾸기 전에 백업해두세요."}
           </p>
           <div className="grid grid-cols-2 gap-2">

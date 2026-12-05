@@ -182,7 +182,7 @@ function QuickCare() {
       {top.length === 0 ? (
         <EmptyState icon={Repeat} title="등록된 주기 항목이 없어요" description="주기 · 관리 탭에서 머리 커트, 대청소 같은 반복 일을 추가해보세요." />
       ) : (
-        <ul className="grid gap-x-6 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
           {top.map((item) => {
             const info = careInfo(item, today);
             return (

@@ -4,14 +4,15 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
-import { KeyRound, Lock, Mail, MailCheck, ShieldX } from "lucide-react";
+import { Mail, MailCheck, ShieldX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
-import { sendMagicLink, signInWithPassword } from "@/app/login/actions";
-import { cn } from "@/lib/utils";
+import { sendMagicLink, signInWithPassword, signUpWithPassword } from "@/app/login/actions";
+
+const MIN_PASSWORD = 8;
 
 function Brand() {
   return (
@@ -63,10 +64,11 @@ export function LoginForm() {
   const params = useSearchParams();
   const router = useRouter();
   const next = params.get("next") ?? "/";
-  const [mode, setMode] = useState<"password" | "magic">("password");
+  const [mode, setMode] = useState<"password" | "signup">(params.get("mode") === "signup" ? "signup" : "password");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [password2, setPassword2] = useState("");
+  const [sentTo, setSentTo] = useState<{ email: string; kind: "magic" | "signup" } | null>(null);
   const [error, setError] = useState<string | null>(params.get("error") === "link" ? "로그인 링크가 만료됐거나 이미 사용됐어요. 다시 받아주세요." : null);
   const [denied, setDenied] = useState(params.get("error") === "not_allowed");
   const [pending, start] = useTransition();
@@ -79,7 +81,7 @@ export function LoginForm() {
           <h2 className="text-base font-bold text-ink">로컬 모드로 실행 중이에요</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-3">
             Supabase 환경변수가 없어서 로그인 없이 이 기기에만 저장해요. 배포하려면 <code className="tabular-nums">NEXT_PUBLIC_SUPABASE_URL</code> ·{" "}
-            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code> · <code>ALLOWED_EMAILS</code>를 설정하세요.
+            <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>를 설정하세요.
           </p>
           <Button asChild className="mt-6 w-full">
             <Link href="/">대시보드로 이동</Link>
@@ -103,22 +105,49 @@ export function LoginForm() {
     );
   }
 
+  const switchView = (to: "password" | "signup") => {
+    setMode(to);
+    setError(null);
+    setPassword("");
+    setPassword2("");
+  };
+
+  /** 메일 링크는 보조 동선: 비밀번호 칸은 비워도 되고 이메일만 확인한다 */
+  const requestMagicLink = () => {
+    setError(null);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return setError("메일 링크를 받으려면 이메일을 먼저 입력해주세요.");
+    run("magic");
+  };
+
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    if (mode === "signup") {
+      if (password.length < MIN_PASSWORD) return setError(`비밀번호는 ${MIN_PASSWORD}자 이상으로 정해주세요.`);
+      if (password !== password2) return setError("비밀번호 확인이 일치하지 않아요.");
+    }
+    run(mode);
+  };
+
+  const run = (mode: "password" | "magic" | "signup") => {
     start(async () => {
-      const res = mode === "password" ? await signInWithPassword(email, password) : await sendMagicLink(email, next);
+      const res =
+        mode === "password"
+          ? await signInWithPassword(email, password)
+          : mode === "signup"
+            ? await signUpWithPassword(email, password)
+            : await sendMagicLink(email, next);
       if (!res.ok) {
         if (res.error === "not_allowed") setDenied(true);
         else setError(res.message);
         return;
       }
-      if (mode === "magic") {
-        setSentTo(email.trim());
-        toast.success("로그인 링크를 보냈어요");
+      if (mode === "magic" || (mode === "signup" && !res.signedIn)) {
+        setSentTo({ email: email.trim(), kind: mode });
+        toast.success(mode === "magic" ? "로그인 링크를 보냈어요" : "가입 확인 메일을 보냈어요");
         return;
       }
-      toast.success("로그인했어요");
+      toast.success(mode === "signup" ? "가입하고 로그인했어요" : "로그인했어요");
       router.replace(next.startsWith("/") && !next.startsWith("//") ? next : "/");
       router.refresh();
     });
@@ -134,56 +163,57 @@ export function LoginForm() {
           </div>
           <h2 className="text-lg font-bold text-ink">메일함을 확인해주세요</h2>
           <p className="mt-2 text-sm leading-relaxed text-ink-3">
-            <span className="font-medium text-ink">{sentTo}</span>로 로그인 링크를 보냈어요. 이 브라우저에서 링크를 눌러야 로그인돼요.
+            <span className="font-medium text-ink">{sentTo.email}</span>
+            {sentTo.kind === "magic"
+              ? "로 로그인 링크를 보냈어요. 이 브라우저에서 링크를 눌러야 로그인돼요."
+              : "로 가입 확인 메일을 보냈어요. 메일의 링크를 누르면 가입이 끝나고 바로 로그인돼요."}
           </p>
-          <Button className="mt-6 w-full" variant="outline" onClick={() => setSentTo(null)}>
-            다시 보내기
+          <Button
+            className="mt-6 w-full"
+            variant="outline"
+            onClick={() => {
+              if (sentTo.kind === "signup") switchView("password");
+              setSentTo(null);
+            }}
+          >
+            {sentTo.kind === "magic" ? "다시 보내기" : "로그인 화면으로"}
           </Button>
         </div>
       </>
     );
   }
 
+  const isSignup = mode === "signup";
+
   return (
     <>
       <Brand />
       <form onSubmit={submit} className="rounded-2xl border border-line bg-surface p-6">
-        <div className="mb-5 grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1" role="tablist" aria-label="로그인 방식">
-          {(
-            [
-              ["password", "비밀번호", KeyRound],
-              ["magic", "메일 링크", Mail],
-            ] as const
-          ).map(([key, label, Icon]) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={mode === key}
-              onClick={() => {
-                setMode(key);
-                setError(null);
-              }}
-              className={cn(
-                "flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-semibold transition-transform active:scale-[0.98]",
-                mode === key ? "border border-line bg-surface text-ink" : "text-ink-3",
-              )}
-            >
-              <Icon strokeWidth={1.75} className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
+        <h2 className="mb-5 text-lg font-bold text-ink">{isSignup ? "회원가입" : "로그인"}</h2>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="email">이메일</Label>
             <Input id="email" type="email" autoComplete="email" inputMode="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" className="h-11" />
           </div>
-          {mode === "password" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="password">비밀번호</Label>
+            <Input
+              id="password"
+              type="password"
+              autoComplete={isSignup ? "new-password" : "current-password"}
+              required
+              minLength={isSignup ? MIN_PASSWORD : undefined}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder={isSignup ? `${MIN_PASSWORD}자 이상` : undefined}
+              className="h-11"
+            />
+          </div>
+          {isSignup && (
             <div className="space-y-1.5">
-              <Label htmlFor="password">비밀번호</Label>
-              <Input id="password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} className="h-11" />
+              <Label htmlFor="password2">비밀번호 확인</Label>
+              <Input id="password2" type="password" autoComplete="new-password" required value={password2} onChange={(e) => setPassword2(e.target.value)} className="h-11" />
             </div>
           )}
         </div>
@@ -194,15 +224,36 @@ export function LoginForm() {
           </p>
         )}
 
-        <Button type="submit" className="mt-5 w-full" disabled={pending}>
-          {mode === "password" ? <Lock strokeWidth={1.75} /> : <Mail strokeWidth={1.75} />}
-          {pending ? "확인 중..." : mode === "password" ? "로그인" : "로그인 링크 받기"}
+        <Button type="submit" className="mt-5 h-11 w-full" disabled={pending}>
+          {pending ? "확인 중..." : isSignup ? "가입하기" : "로그인"}
         </Button>
-        <p className="mt-4 text-center text-xs leading-relaxed text-ink-3">
-          등록된 가족 계정만 들어올 수 있어요.
-          {mode === "password" ? " 비밀번호가 없다면 메일 링크로 로그인하세요." : " 처음 로그인하면 계정이 자동으로 만들어져요."}
+
+        {!isSignup && (
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs text-ink-3">
+              <span className="h-px flex-1 bg-line" />
+              또는
+              <span className="h-px flex-1 bg-line" />
+            </div>
+            <Button type="button" variant="outline" className="h-11 w-full" disabled={pending} onClick={requestMagicLink}>
+              <Mail strokeWidth={1.75} />
+              메일 링크로 로그인
+            </Button>
+          </>
+        )}
+
+        <p className="mt-5 flex items-center justify-center gap-1 text-sm text-ink-3">
+          {isSignup ? "이미 계정이 있으신가요?" : "계정이 없으신가요?"}
+          <button
+            type="button"
+            onClick={() => switchView(isSignup ? "password" : "signup")}
+            className="inline-flex h-11 items-center px-1 font-semibold text-ink underline-offset-4 transition-transform hover:underline active:scale-[0.98]"
+          >
+            {isSignup ? "로그인" : "회원가입"}
+          </button>
         </p>
       </form>
+      <p className="mt-4 text-center text-xs leading-relaxed text-ink-3">초대받은 이메일만 가입할 수 있어요. 데이터는 계정마다 따로 저장돼요.</p>
     </>
   );
 }

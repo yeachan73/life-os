@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Bot, ChevronRight, LayoutGrid, Plus, Settings2 } from "lucide-react";
@@ -185,11 +185,36 @@ function useMoreBadges() {
   return { careBadge: overdue ? `초과 ${overdue}` : null };
 }
 
+/** 아래로 스크롤하면 떠 있는 버튼을 숨겨 내용을 가리지 않게, 위로 올리면 다시 보인다 */
+function useHideOnScroll() {
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    let last = window.scrollY;
+    let ticking = false;
+    const onScroll = () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        const nearBottom = window.innerHeight + y >= document.documentElement.scrollHeight - 24;
+        if (y < 80 || nearBottom) setHidden(false);
+        else if (Math.abs(y - last) > 8) setHidden(y > last);
+        last = y;
+        ticking = false;
+      });
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+  return hidden;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const [quickOpen, setQuickOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
+  const fabHidden = useHideOnScroll();
   return (
     <div className="min-h-dvh md:flex">
       <Sidebar onQuickAdd={() => setQuickOpen(true)} onAssistant={() => setAssistantOpen(true)} onSettings={() => setSettingsOpen(true)} />
@@ -198,25 +223,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
       </main>
-      {/* 모바일 플로팅 그룹: AI 비서(보조) 위 · 빠른 기록(주) 아래 */}
-      <button
-        type="button"
-        aria-label="AI 비서"
-        onClick={() => setAssistantOpen(true)}
-        className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+140px)] z-30 flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94] md:hidden"
-        style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
+      {/* 모바일 플로팅 그룹: AI 비서(주, 글자 표시) + 빠른 기록(보조). 아래로 스크롤하면 숨는다 */}
+      <div
+        className={cn(
+          "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-30 flex items-center gap-2 transition-[transform,opacity] duration-200 md:hidden",
+          fabHidden && "pointer-events-none translate-y-4 opacity-0",
+        )}
+        aria-hidden={fabHidden || undefined}
       >
-        <Bot strokeWidth={1.75} className="size-[22px]" />
-      </button>
-      <button
-        type="button"
-        aria-label="빠른 기록"
-        onClick={() => setQuickOpen(true)}
-        className="fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+72px)] z-30 flex size-14 items-center justify-center rounded-full bg-ink text-background ring-1 ring-black/5 transition-transform active:scale-[0.94] md:hidden"
-        style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
-      >
-        <Plus strokeWidth={1.75} className="size-6" />
-      </button>
+        <button
+          type="button"
+          aria-label="빠른 기록"
+          tabIndex={fabHidden ? -1 : undefined}
+          onClick={() => setQuickOpen(true)}
+          className="flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94]"
+          style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
+        >
+          <Plus strokeWidth={1.75} className="size-[22px]" />
+        </button>
+        <button
+          type="button"
+          aria-label="AI 비서"
+          tabIndex={fabHidden ? -1 : undefined}
+          onClick={() => setAssistantOpen(true)}
+          className="flex h-12 items-center gap-2 rounded-full bg-ink pr-5 pl-4 text-[15px] font-semibold text-background transition-transform active:scale-[0.96]"
+          style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
+        >
+          <Bot strokeWidth={1.75} className="size-5" />
+          AI 비서
+        </button>
+      </div>
       <BottomTabBar onMore={() => setMoreOpen(true)} />
       <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} onSettings={() => setSettingsOpen(true)} />
       <QuickAddSheet open={quickOpen} onOpenChange={setQuickOpen} />

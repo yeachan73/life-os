@@ -541,7 +541,7 @@ function WishlistCard({ onEdit, onAdd }: { onEdit: (t: EditTarget) => void; onAd
       {pending.length === 0 && bought.length === 0 ? (
         <EmptyState icon={Gift} title="위시리스트가 비어 있어요" description="갖고 싶은 것과 예상 금액을 담아두면 예산에 맞춰 구매 시점을 알려드려요." />
       ) : (
-        <ul className="grid gap-x-6 md:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
           {[...pending, ...bought].map((w) => (
             <li key={w.id} className="flex min-h-14 items-center gap-2 border-b border-line py-1.5 last:border-b-0">
               <button
@@ -779,11 +779,11 @@ export function FinanceView() {
               <FixedSummaryCard />
               <NetWorthSummaryCard />
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <BudgetCard onEdit={setEdit} />
               <RecentExpenses onAdd={() => openQuick("expense")} />
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <CashflowCard />
               <NetWorthCard onEdit={setEdit} />
             </div>

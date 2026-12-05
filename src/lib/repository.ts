@@ -5,7 +5,7 @@ import type { AppData } from "@/types";
  * UI는 이 인터페이스만 알고, 구현체(localStorage / Supabase)는 `getRepository()`에서 교체한다.
  */
 export interface LifeRepository {
-  /** local: 이 기기 localStorage / cloud: Supabase 공유 문서 1행 */
+  /** local: 이 기기 localStorage / cloud: Supabase 내 공간(household)의 문서 1행 */
   kind: "local" | "cloud";
   /** 저장된 데이터가 없으면 null. 읽을 수 없는 상태(권한 · 더 새로운 스키마 등)면 throw — 덮어쓰기 방지 */
   load(): Promise<AppData | null>;

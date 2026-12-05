@@ -11,8 +11,6 @@ export function isSupabaseConfigured(): boolean {
   return SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20;
 }
 
-/** 공유 문서 1행의 키 — 화이트리스트를 통과한 계정(본인 · 배우자)이 같은 행을 쓴다 */
-export const HOUSEHOLD_KEY = "default";
 
 /** 로그인 없이 열리는 경로 */
 export const PUBLIC_PATHS = ["/login", "/auth/callback", "/auth/signout"];

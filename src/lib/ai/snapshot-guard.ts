@@ -1,7 +1,7 @@
 import "server-only";
 import type { Snapshot } from "@/lib/ai/snapshot";
 
-const MAX_BYTES = 120_000;
+const MAX_BYTES = 200_000;
 const arr = (v: unknown) => (Array.isArray(v) ? v : []);
 const obj = (v: unknown) => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
@@ -47,5 +47,10 @@ export function coerceSnapshot(raw: unknown): (Partial<Snapshot> & Pick<Snapshot
       hobbies: arr(growth.hobbies).map((h) => ({ weekdayCounts: [0, 0, 0, 0, 0, 0, 0], ...obj(h) })) as unknown as Snapshot["growth"]["hobbies"],
       idle: arr(growth.idle) as Snapshot["growth"]["idle"],
     },
+    index: Object.fromEntries(
+      Object.entries(obj(s.index))
+        .filter(([k, v]) => /^[a-zA-Z.]{2,40}$/.test(k) && Array.isArray(v))
+        .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 120)).slice(0, 60)]),
+    ),
   };
 }

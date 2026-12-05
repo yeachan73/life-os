@@ -3,8 +3,9 @@ import { callGemini, envModel, isGeminiConfigured, type GeminiContent, type Gemi
 import { actionItemSchema } from "@/lib/ai/gemini-ingest";
 import { modelLabel, resolveModel } from "@/lib/ai/models";
 import { coerceSnapshot } from "@/lib/ai/snapshot-guard";
-import { sanitizeActions, type IngestAction, type IngestType } from "@/lib/ingest";
+import { findDates, sanitizeActions, type IngestAction, type IngestType } from "@/lib/ingest";
 import { requireApiUser } from "@/lib/supabase/api-guard";
+import { ENTITY_KEYS, entityCatalogText } from "@/lib/ai/entities";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_IMAGE_B64 = 6_000_000;
@@ -18,7 +19,42 @@ const CHAT_TYPES: IngestType[] = [
   "USE_GIFTICON",
   "SET_CARD_STATUS",
   "ADD_HOBBY_SESSION",
+  "SCHEDULE_MILESTONE",
 ];
+
+/*
+ * 범용 액션은 배열을 나눠 받는다 — 배열마다 꼭 필요한 칸을 required로 걸어야
+ * 가벼운 모델도 바꿀 값(changes) · 필드(fields)를 빠뜨리지 않는다.
+ */
+const S = { type: "STRING" };
+const ENTITY = { type: "STRING", enum: ENTITY_KEYS };
+const KV = {
+  type: "ARRAY",
+  items: { type: "OBJECT", properties: { key: S, value: { type: "STRING", description: "항상 문자열. 숫자 · true/false · YYYY-MM-DD도 문자열로, 지우기는 \"null\"" } }, required: ["key", "value"] },
+};
+const GENERIC_SCHEMA = {
+  creates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, parent: S, fields: KV }, required: ["entity", "fields"] } },
+  updates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, target: S, parent: S, changes: KV }, required: ["entity", "changes"] } },
+  deletes: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, target: S, parent: S }, required: ["entity", "target"] } },
+  logs: {
+    type: "ARRAY",
+    items: { type: "OBJECT", properties: { entity: ENTITY, target: S, date: S, value: { type: "NUMBER" }, note: S, undo: { type: "BOOLEAN" } }, required: ["entity", "target", "date"] },
+  },
+};
+
+type RawOut = { reply?: unknown; proposedActions?: unknown; creates?: unknown; updates?: unknown; deletes?: unknown; logs?: unknown };
+const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);
+
+/** 나뉜 배열을 하나의 액션 목록으로 (검증은 sanitizeActions가 한다) */
+function mergeActions(out: RawOut): unknown[] {
+  return [
+    ...list(out.proposedActions),
+    ...list(out.creates).map((c) => ({ ...c, type: "CREATE" })),
+    ...list(out.updates).map((u) => ({ ...u, type: "UPDATE", fields: u.changes })),
+    ...list(out.deletes).map((d) => ({ ...d, type: "DELETE" })),
+    ...list(out.logs).map((l) => ({ ...l, type: "LOG" })),
+  ];
+}
 
 export interface ChatResponse {
   source: "gemini" | "rule";
@@ -28,28 +64,68 @@ export interface ChatResponse {
   proposedActions: IngestAction[];
 }
 
-const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비서야. 아래 '데이터 스냅샷'(사용자의 실제 데이터를 요약한 JSON)만 근거로 답해.
+const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비서야. 사용자는 앱을 손으로 입력하지 않고 너에게 말(음성 받아쓰기 · 글 · 사진)로 모든 기록 · 수정 · 삭제를 맡겨. 너는 아래 '데이터 스냅샷'을 근거로 답하고, 앱에 반영할 액션을 만들어.
 
-답변 규칙:
-- 존댓말(해요체), 담백하고 구체적으로. 이모지 금지. 4~8줄 이내, 필요하면 "- " 목록.
-- 금액 · 날짜 · D-day는 스냅샷의 숫자를 그대로 인용. 답변 문장 속 날짜는 "12월 4일 (금)"처럼 쓰고 YYYY-MM-DD는 proposedActions에만 써. 금액은 "86,000원"처럼. 스냅샷에 없는 사실(장소, 금액, 일정)을 지어내지 마.
-- 여러 영역을 엮어서 답하면 좋아(예: 기프티콘 만료 + 주말 일정, 카드 실적 + 예정된 지출).
-- 모르는 건 모른다고 하고, 어떤 데이터를 추가하면 되는지 알려줘.
+답변(reply) 규칙:
+- 존댓말(해요체), 담백하고 구체적으로. 이모지 금지. 질문 답변은 4~8줄 이내, 필요하면 "- " 목록.
+- 액션을 만들었으면 reply는 무엇을 반영하는지 1~3줄로 짧게 요약 (예: "점심 김밥 4,500원 지출과 비타민D 복용을 기록할게요.").
+- 금액 · 날짜 · D-day는 스냅샷 숫자를 그대로 인용. 답변 속 날짜는 "12월 4일 (금)"처럼, YYYY-MM-DD는 액션에만. 스냅샷에 없는 사실을 지어내지 마.
+- 여러 영역을 엮어서 답하면 좋아(예: 기프티콘 만료 + 주말 일정, 카드 실적 + 예정 지출). 모르는 건 모른다고 해.
 
-실행 제안(proposedActions) 규칙:
-- 사용자가 무언가를 '기록/체크/완료/사용'하라고 시키거나, 카드 승인 문자 · 기프티콘 이미지 · 영수증을 던졌을 때만 만들어. 질문에는 빈 배열.
-- 데이터는 절대 직접 바뀌지 않아. 사용자가 미리보기 카드에서 확인 후 반영해. reply에는 "아래처럼 반영할까요?" 정도로 안내해.
-- 타입:
-  ADD_EXPENSE(title, amount, category=food|cafe|transport|shopping|living|health|culture|family|etc, date, cardName)
+액션 규칙 (가장 중요):
+- 먼저 intents에 반영할 일을 하나씩 적어 (예: ["김밥 4,500원 지출", "오메가3 복용", "체중 71.8 기록"]). 그 다음 intents 하나하나마다 액션을 만들고, reply는 맨 마지막에 실제로 만든 액션만 요약해.
+- 사용자가 한 일 · 산 것 · 먹은 것 · 갈 곳 · 받은 것 · 바꿀 것 · 지울 것 · 만들 것을 말하면 반영할 액션을 빠짐없이 만들어. 한 문장에 여러 가지가 있으면 각각 만들어 (모두 합쳐 최대 20개).
+- 순수한 질문에는 모든 배열을 비워. "루틴 만들어줘", "추천해서 넣어줘"처럼 만들어 달라는 요청이면 구체적인 creates를 제안해.
+- 영수증 · 승인 문자 · 기프티콘 · 예약 확인 화면 · 건강검진 결과지 사진을 받으면 보이는 내용 그대로 액션으로 바꿔. 보이지 않는 값은 지어내지 마.
+- 아래 전용 타입에 딱 맞으면 proposedActions에, 그 밖의 모든 일은 범용 배열(creates · updates · deletes · logs)에 넣어.
+
+전용 타입 (proposedActions):
+  ADD_EXPENSE(title, amount, category=food|cafe|transport|shopping|living|health|culture|family|etc, date, cardName) — 돈을 쓴 기록
   ADD_GIFTICON(brand, item, amount, expiresAt, memo)
   ADD_RAFFLE_EVENT(title, enteredAt, announceAt, link)
-  COMPLETE_CYCLE(careName — 스냅샷 care[].name 중 하나, date)
-  ADD_SCHEDULE(title, date, time, scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location)
-  CHECK_HABIT(habitTitle — growth.habits[].title 중 하나, date)
-  USE_GIFTICON(brand, item — gifticons[] 중 하나)
-  SET_CARD_STATUS(cardName — cards[].name 중 하나, status=active|achieved|cancel-wait|cancelled)
-  ADD_HOBBY_SESSION(hobbyName — growth.hobbies[].name 중 하나, title, date, time)
-- 날짜는 YYYY-MM-DD.`;
+  COMPLETE_CYCLE(careName — index.careItems 중 하나, date) — 주기 관리 항목을 했음
+  ADD_SCHEDULE(title, date, time, scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location) — 새 약속 · 일정
+  CHECK_HABIT(habitTitle — index.habits 중 하나, date)
+  USE_GIFTICON(brand, item — 안 쓴 기프티콘 중 하나)
+  SET_CARD_STATUS(cardName — index.cardPromos 중 하나, status=active|achieved|cancel-wait|cancelled)
+  ADD_HOBBY_SESSION(hobbyName — index.hobbies 중 하나, title, date, time) — 앞으로의 취미 예약
+  SCHEDULE_MILESTONE(milestoneKey, title, date, time) — 스냅샷 family.milestones의 key로 육아 검진 · 접종 예약
+
+범용 배열 (아래 '데이터 종류' 전부에 쓸 수 있어):
+  creates[]: {entity, parent?, fields:[{key, value}]} — 새 항목. value는 항상 문자열. * 표시 필드는 꼭 채워.
+  updates[]: {entity, target, parent?, changes:[{key, value}]} — 기존 항목에서 바꿀 필드만 changes에. 값을 지우려면 value "null". profile · child는 target을 비워.
+  deletes[]: {entity, target, parent?} — 사용자가 분명히 지우라고(삭제 · 지워 · 없애) 했을 때만.
+  logs[]: {entity, target, date, value?, note?, undo?} — LOG 표시가 있는 종류에 '했다 · 먹었다 · 측정했다'를 기록. 잘못 체크한 걸 취소하면 undo=true.
+  - target · parent는 스냅샷 index[entity]의 문자열을 그대로 복사해. 하위 종류는 index에 "부모 › 자식"으로 있으니 parent="부모", target="자식".
+  - 새로 만드는 부모 안에 바로 하위 항목을 넣을 때는 parent에 그 새 부모의 이름(title/name)을 그대로 써. (예: 새 여행 + 항공편 + 숙소)
+  - 하위 항목(trips.flights · trips.stays 등)도 fields를 빠짐없이 채워 (항공편: airline, flightNo, date, departTime / 숙소: name, checkIn, checkOut).
+  - 구독 해지 · 일시정지는 updates fixedCosts changes=[{key:"active",value:"false"}], 구매 완료는 updates wishlist changes=[{key:"purchased",value:"true"},{key:"purchasedAt",value:날짜}].
+  - 숫자를 늘리거나 줄이라는 말은 스냅샷 값으로 계산한 '최종 값'을 changes에 넣어.
+
+예시:
+  "비타민D 먹었고 점심 김밥 4500원" → logs [{entity:"routines", target:"비타민D", date:오늘}] + proposedActions [ADD_EXPENSE(title:"김밥", amount:4500, category:"food", date:오늘)]
+  "몸무게 72.4" → logs [{entity:"healthMetrics", target:index.healthMetrics의 체중 문자열, date:오늘, value:72.4}]
+  "매일 밤 스트레칭 루틴 만들어줘" → creates [{entity:"routines", fields:[{key:"name",value:"스트레칭"},{key:"kind",value:"routine"},{key:"timing",value:"night"}]}]
+  "넷플릭스 해지했어" → updates [{entity:"fixedCosts", target:index.fixedCosts의 넷플릭스 문자열, changes:[{key:"active",value:"false"}]}]
+  "일본어 습관 주 5회로" → updates [{entity:"habits", target:index.habits의 일본어 문자열, changes:[{key:"weeklyTarget",value:"5"}]}]
+  "유튜브 프리미엄 14900원으로 올랐어" → updates [{entity:"fixedCosts", target:…, changes:[{key:"amount",value:"14900"}]}]
+  "월 예산 150만원으로" → updates [{entity:"profile", changes:[{key:"monthlyBudget",value:"1500000"}]}]
+  "1월 10일~14일 오사카 여행, 대한항공 KE723 10일 9시 출발" → creates [{entity:"trips", fields:[title:"오사카 여행", destination:"오사카", startDate, endDate]}, {entity:"trips.flights", parent:"오사카 여행", fields:[airline:"대한항공", flightNo:"KE723", date, departTime:"09:00"]}]
+  "어제 스타벅스 지출 지워줘" → deletes [{entity:"expenses", target:index.expenses에서 그 항목 문자열}]
+  "피아노 30분 연습했어" → logs [{entity:"hobbies", target:"피아노", date:오늘, value:30}]
+  "오늘 영어 공부했어" → logs [{entity:"habits", target:index.habits의 영어 문자열, date:오늘}]  (습관 체크 · 주기 완료도 logs로 해도 돼)
+  "어제 운동 체크 잘못했어" → logs [{entity:"habits", target:…, date:어제, undo:true}]
+
+- 날짜는 YYYY-MM-DD. "어제"는 오늘-1일, "그제"는 -2일, "지난주 금요일"은 오늘 기준으로 계산해. 날짜 말이 없으면 오늘.
+- 마지막으로 점검: 사용자 문장의 모든 일(지출 · 복용 · 측정 · 해지 · 구매 · 변경 · 예약 · 추가 · 삭제)이 각각 액션으로 들어갔는지 확인해.`;
+
+const CATALOG = entityCatalogText();
+
+/** 문장에 지난 날짜가 딱 하나("어제" 등)만 있으면, 날짜를 빠뜨린 기록 액션의 기본 날짜로 쓴다 */
+function singlePastDate(message: string, today: string): string | undefined {
+  const past = [...new Set(findDates(message, today, true).map((d) => d.date).filter((d) => d < today))];
+  return past.length === 1 ? past[0] : undefined;
+}
 
 function str(v: unknown, max: number) {
   return typeof v === "string" ? v.trim().slice(0, max) : "";
@@ -77,7 +153,7 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
-  const message = str(body.message, 2_000);
+  const message = str(body.message, 4_000);
   const img = body.image as { mimeType?: unknown; data?: unknown } | undefined;
   const image =
     img && typeof img.mimeType === "string" && IMAGE_TYPES.includes(img.mimeType) && typeof img.data === "string" && img.data.length <= MAX_IMAGE_B64
@@ -127,16 +203,23 @@ export async function POST(request: Request) {
     const parts: GeminiPart[] = [{ text: message || "(이미지를 보냈어요. 내용을 읽고 필요한 실행을 제안해줘.)" }];
     if (image) parts.push({ inlineData: image });
     contents.push({ role: "user", parts });
-    const { data: out, model: used } = await callGemini<{ reply?: unknown; proposedActions?: unknown }>({
+    const { data: out, model: used } = await callGemini<RawOut>({
       model,
-      system: `${SYSTEM_PROMPT}\n\n오늘: ${today} (${snapshot.weekday})\n데이터 스냅샷:\n${JSON.stringify(snapshot)}`,
+      system: `${SYSTEM_PROMPT}\n\n데이터 종류 (entity [이름 / 탭] (부모 · LOG 가능 여부): 필드키(라벨: 타입), * = 추가할 때 필수):\n${CATALOG}\n\n오늘: ${today} (${snapshot.weekday})\n데이터 스냅샷:\n${JSON.stringify(snapshot)}`,
       contents,
       temperature: 0.4,
-      timeoutMs: 15_000,
+      timeoutMs: 30_000,
       schema: {
         type: "OBJECT",
-        properties: { reply: { type: "STRING" }, proposedActions: { type: "ARRAY", items: actionItemSchema(CHAT_TYPES) } },
-        required: ["reply"],
+        properties: {
+          intents: { type: "ARRAY", items: { type: "STRING" }, description: "사용자 말에서 앱에 반영할 일을 하나씩 (질문만 했으면 빈 배열)" },
+          proposedActions: { type: "ARRAY", items: actionItemSchema(CHAT_TYPES) },
+          ...GENERIC_SCHEMA,
+          reply: { type: "STRING" },
+        },
+        // 할 일 목록 → 액션 → 답변 순서로 쓰게 해서 빠뜨림을 줄이고, 답변이 실제 액션과 어긋나지 않게 한다
+        propertyOrdering: ["intents", "proposedActions", "creates", "updates", "deletes", "logs", "reply"],
+        required: ["intents", "reply"],
       },
     });
     const reply = str(out.reply, 3_000);
@@ -146,7 +229,7 @@ export async function POST(request: Request) {
       aiStatus: "gemini",
       model: modelLabel(used),
       reply,
-      proposedActions: sanitizeActions(out.proposedActions, today),
+      proposedActions: sanitizeActions(mergeActions(out), today, singlePastDate(message, today)),
     } satisfies ChatResponse);
   } catch (error) {
     console.warn("[chat] Gemini failed, using rule-based fallback:", error);
