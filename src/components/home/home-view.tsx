@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Baby, CalendarDays, ChevronRight, Database, Plane, Repeat, Sprout, Wallet, X, type LucideIcon } from "lucide-react";
+import { ArrowUpRight, Baby, BookOpen, CalendarDays, ChevronRight, Database, Plane, Repeat, Sprout, Wallet, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Page, PageHeader, PageSkeleton, ProgressBar, StatusBadge, careTone, EmptyState } from "@/components/common";
 import { CompleteTodayButton } from "@/components/care/care-shared";
 import { ProactiveInbox } from "@/components/home/proactive-inbox";
+import { useShellActions } from "@/components/shell-actions";
+import { markGuideSeen, useGuideSeen } from "@/lib/guide-seen";
 import { agendaWithin, type TimelineSource } from "@/lib/cross-domain";
 import { budgetStatus, careInfo, habitWeekCount, sortCareByUrgency, tripLength, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
 import { ageLabel, buildMilestones, nextMilestones, pregnancyWeek } from "@/lib/family";
@@ -48,6 +50,42 @@ function SampleBanner() {
           onClick={() => {
             hideSampleBanner();
             toast("안내를 숨겼어요", { description: "설정 > 데이터에서 언제든 초기화할 수 있어요." });
+          }}
+        >
+          <X strokeWidth={1.75} className="size-[18px]" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/* ───────── 처음 쓰는 사람에게 설명서 안내 (한 번 열거나 닫으면 이 기기에서 다시 안 보임) ───────── */
+
+function GuideWelcome() {
+  const seen = useGuideSeen();
+  const { openGuide } = useShellActions();
+  if (seen) return null;
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
+      <div className="flex min-w-0 flex-1 gap-3">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-background">
+          <BookOpen strokeWidth={1.75} className="size-[18px]" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[15px] font-semibold text-ink">처음이세요? 3분이면 다 알 수 있어요</p>
+          <p className="mt-0.5 text-[13px] text-ink-3">무엇을 할 수 있는지, 말 한마디로 기록하는 법, 휴대폰 알림 설정까지 정리했어요.</p>
+        </div>
+      </div>
+      <div className="grid shrink-0 grid-cols-[1fr_auto] gap-2">
+        <Button onClick={openGuide}>사용 설명서 보기</Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="안내 닫기"
+          className="text-ink-3"
+          onClick={() => {
+            markGuideSeen();
+            toast("안내를 숨겼어요", { description: "설정이나 [전체]에서 언제든 다시 볼 수 있어요." });
           }}
         >
           <X strokeWidth={1.75} className="size-[18px]" />
@@ -255,6 +293,7 @@ export function HomeView() {
   return (
     <Page>
       <PageHeader title={greeting(hour)} subtitle={<span className="tabular-nums">{formatMD(today)} · 오늘의 라이프 브리핑</span>} />
+      <GuideWelcome />
       <SampleBanner />
       <ProactiveInbox />
       <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">

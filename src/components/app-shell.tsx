@@ -1,13 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bot, ChevronRight, LayoutGrid, Plus, Settings2 } from "lucide-react";
+import { BookOpen, Bot, ChevronRight, LayoutGrid, Plus, Settings2 } from "lucide-react";
 import { AssistantSheet, type IncomingShare } from "@/components/assistant/assistant-sheet";
 import { MOBILE_TABS, MORE_NAV, NAV_ITEMS, isActive } from "@/components/nav-items";
+import { GuideSheet } from "@/components/guide/guide-sheet";
 import { QuickAddSheet } from "@/components/quick-add";
+import { ShellActionsContext, type ShellActions } from "@/components/shell-actions";
+import { markGuideSeen } from "@/lib/guide-seen";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useLife } from "@/lib/store";
@@ -26,7 +29,17 @@ function LogoMark() {
   );
 }
 
-function Sidebar({ onQuickAdd, onAssistant, onSettings }: { onQuickAdd: () => void; onAssistant: () => void; onSettings: () => void }) {
+function Sidebar({
+  onQuickAdd,
+  onAssistant,
+  onSettings,
+  onGuide,
+}: {
+  onQuickAdd: () => void;
+  onAssistant: () => void;
+  onSettings: () => void;
+  onGuide: () => void;
+}) {
   const pathname = usePathname();
   const { ready, today } = useLife();
   return (
@@ -76,6 +89,15 @@ function Sidebar({ onQuickAdd, onAssistant, onSettings }: { onQuickAdd: () => vo
         <span className="text-[13px] text-ink-3 tabular-nums">{ready ? formatMD(today) : " "}</span>
         <button
           type="button"
+          aria-label="사용 설명서"
+          title="사용 설명서"
+          onClick={onGuide}
+          className="ml-auto flex size-11 items-center justify-center rounded-xl text-ink-3 transition-transform hover:bg-surface-2 active:scale-[0.98]"
+        >
+          <BookOpen strokeWidth={1.75} className="size-5" />
+        </button>
+        <button
+          type="button"
           aria-label="설정"
           onClick={onSettings}
           className="flex size-11 items-center justify-center rounded-xl text-ink-3 transition-transform hover:bg-surface-2 active:scale-[0.98]"
@@ -121,7 +143,17 @@ function BottomTabBar({ onMore }: { onMore: () => void }) {
   );
 }
 
-function MoreSheet({ open, onOpenChange, onSettings }: { open: boolean; onOpenChange: (o: boolean) => void; onSettings: () => void }) {
+function MoreSheet({
+  open,
+  onOpenChange,
+  onSettings,
+  onGuide,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  onSettings: () => void;
+  onGuide: () => void;
+}) {
   const pathname = usePathname();
   const { careBadge } = useMoreBadges();
   return (
@@ -130,7 +162,7 @@ function MoreSheet({ open, onOpenChange, onSettings }: { open: boolean; onOpenCh
         <div className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
           <SheetTitle className="text-[19px] font-bold text-ink">전체</SheetTitle>
           <SheetDescription id="more-desc" className="sr-only">
-            주기 · 관리, 여행, 설정으로 이동해요
+            주기 · 관리, 여행, 사용 설명서, 설정으로 이동해요
           </SheetDescription>
           <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
             {MORE_NAV.map(({ href, label, icon: Icon }) => {
@@ -154,6 +186,23 @@ function MoreSheet({ open, onOpenChange, onSettings }: { open: boolean; onOpenCh
                 </li>
               );
             })}
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  onOpenChange(false);
+                  onGuide();
+                }}
+                className="flex min-h-14 w-full items-center gap-3 px-4 text-left transition-transform active:scale-[0.99]"
+              >
+                <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
+                  <BookOpen strokeWidth={1.75} className="size-5" />
+                </span>
+                <span className="flex-1 text-[16px] font-semibold text-ink">사용 설명서</span>
+                <span className="text-[13px] text-ink-3">기능 · 활용법</span>
+                <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
+              </button>
+            </li>
             <li>
               <button
                 type="button"
@@ -261,49 +310,69 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const openAssistant = useCallback(() => setAssistantOpen(true), []);
   const clearIncoming = useCallback(() => setIncoming(null), []);
   useEntryPoints(openAssistant, setIncoming);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const openGuide = useCallback(() => {
+    markGuideSeen();
+    setSettingsOpen(false);
+    setGuideOpen(true);
+  }, []);
+  const openAssistantWith = useCallback((text: string) => {
+    setGuideOpen(false);
+    setIncoming({ id: Date.now(), text, file: null, draft: true });
+    setAssistantOpen(true);
+  }, []);
+  const shellActions = useMemo<ShellActions>(() => ({ openGuide, openAssistantWith }), [openGuide, openAssistantWith]);
   return (
-    <div className="min-h-dvh md:flex">
-      <Sidebar onQuickAdd={() => setQuickOpen(true)} onAssistant={() => setAssistantOpen(true)} onSettings={() => setSettingsOpen(true)} />
-      <main className="min-w-0 flex-1">
-        <div className="mx-auto w-full max-w-6xl px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+104px)] md:px-8 md:pt-8 md:pb-16">
-          {children}
+    <ShellActionsContext.Provider value={shellActions}>
+      <div className="min-h-dvh md:flex">
+        <Sidebar
+          onQuickAdd={() => setQuickOpen(true)}
+          onAssistant={() => setAssistantOpen(true)}
+          onSettings={() => setSettingsOpen(true)}
+          onGuide={openGuide}
+        />
+        <main className="min-w-0 flex-1">
+          <div className="mx-auto w-full max-w-6xl px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+104px)] md:px-8 md:pt-8 md:pb-16">
+            {children}
+          </div>
+        </main>
+        {/* 모바일 플로팅 그룹: AI 비서(주, 글자 표시) + 빠른 기록(보조). 아래로 스크롤하면 숨는다 */}
+        <div
+          className={cn(
+            "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-30 flex items-center gap-2 transition-[transform,opacity] duration-200 md:hidden",
+            fabHidden && "pointer-events-none translate-y-4 opacity-0",
+          )}
+          aria-hidden={fabHidden || undefined}
+        >
+          <button
+            type="button"
+            aria-label="빠른 기록"
+            tabIndex={fabHidden ? -1 : undefined}
+            onClick={() => setQuickOpen(true)}
+            className="flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94]"
+            style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
+          >
+            <Plus strokeWidth={1.75} className="size-[22px]" />
+          </button>
+          <button
+            type="button"
+            aria-label="AI 비서"
+            tabIndex={fabHidden ? -1 : undefined}
+            onClick={() => setAssistantOpen(true)}
+            className="flex h-12 items-center gap-2 rounded-full bg-ink pr-5 pl-4 text-[15px] font-semibold text-background transition-transform active:scale-[0.96]"
+            style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
+          >
+            <Bot strokeWidth={1.75} className="size-5" />
+            AI 비서
+          </button>
         </div>
-      </main>
-      {/* 모바일 플로팅 그룹: AI 비서(주, 글자 표시) + 빠른 기록(보조). 아래로 스크롤하면 숨는다 */}
-      <div
-        className={cn(
-          "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-30 flex items-center gap-2 transition-[transform,opacity] duration-200 md:hidden",
-          fabHidden && "pointer-events-none translate-y-4 opacity-0",
-        )}
-        aria-hidden={fabHidden || undefined}
-      >
-        <button
-          type="button"
-          aria-label="빠른 기록"
-          tabIndex={fabHidden ? -1 : undefined}
-          onClick={() => setQuickOpen(true)}
-          className="flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94]"
-          style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
-        >
-          <Plus strokeWidth={1.75} className="size-[22px]" />
-        </button>
-        <button
-          type="button"
-          aria-label="AI 비서"
-          tabIndex={fabHidden ? -1 : undefined}
-          onClick={() => setAssistantOpen(true)}
-          className="flex h-12 items-center gap-2 rounded-full bg-ink pr-5 pl-4 text-[15px] font-semibold text-background transition-transform active:scale-[0.96]"
-          style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
-        >
-          <Bot strokeWidth={1.75} className="size-5" />
-          AI 비서
-        </button>
+        <BottomTabBar onMore={() => setMoreOpen(true)} />
+        <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} onSettings={() => setSettingsOpen(true)} onGuide={openGuide} />
+        <QuickAddSheet open={quickOpen} onOpenChange={setQuickOpen} />
+        <AssistantSheet open={assistantOpen} onOpenChange={setAssistantOpen} incoming={incoming} onIncomingHandled={clearIncoming} />
+        <GuideSheet open={guideOpen} onOpenChange={setGuideOpen} onTryExample={openAssistantWith} />
+        <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
       </div>
-      <BottomTabBar onMore={() => setMoreOpen(true)} />
-      <MoreSheet open={moreOpen} onOpenChange={setMoreOpen} onSettings={() => setSettingsOpen(true)} />
-      <QuickAddSheet open={quickOpen} onOpenChange={setQuickOpen} />
-      <AssistantSheet open={assistantOpen} onOpenChange={setAssistantOpen} incoming={incoming} onIncomingHandled={clearIncoming} />
-      <SettingsDialog open={settingsOpen} onOpenChange={setSettingsOpen} />
-    </div>
+    </ShellActionsContext.Provider>
   );
 }

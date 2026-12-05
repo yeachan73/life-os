@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTheme } from "next-themes";
-import { Download, Eraser, EyeOff, HardDriveDownload, Monitor, Moon, RefreshCw, RotateCcw, Settings2, Sun, Upload } from "lucide-react";
+import { BookOpen, ChevronRight, Download, Eraser, EyeOff, HardDriveDownload, Monitor, Moon, RefreshCw, RotateCcw, Settings2, Sun, Upload } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { AccountSection } from "@/components/auth/account-section";
 import { HouseholdSection } from "@/components/auth/household-section";
 import { NotificationSection } from "@/components/auth/notification-section";
+import { useShellActions } from "@/components/shell-actions";
 import { formatMD } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
@@ -190,6 +191,7 @@ export function SettingsDialog({
   onOpenChange?: (o: boolean) => void;
 }) {
   const { theme, setTheme } = useTheme();
+  const { openGuide } = useShellActions();
   const { resetToSample, resetToEmpty, exportBackup, importBackup, importLocalData, storageMode, today, hiddenSuggestions } = useLife();
   const cloud = storageMode === "cloud";
   const [openState, setOpenState] = useState(false);
@@ -270,6 +272,21 @@ export function SettingsDialog({
           <DialogTitle>설정</DialogTitle>
           <DialogDescription>화면 모드, AI 연결 상태, 데이터를 관리해요.</DialogDescription>
         </DialogHeader>
+
+        <button
+          type="button"
+          onClick={openGuide}
+          className="flex min-h-14 w-full items-center gap-3 rounded-xl border border-line px-3 text-left transition-transform active:scale-[0.99]"
+        >
+          <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
+            <BookOpen strokeWidth={1.75} className="size-5" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-ink">사용 설명서</span>
+            <span className="block text-[12px] text-ink-3">기능 소개와 덜 손대고 쓰는 방법</span>
+          </span>
+          <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
+        </button>
 
         <AccountSection />
         <HouseholdSection />

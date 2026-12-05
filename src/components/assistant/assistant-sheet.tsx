@@ -205,6 +205,8 @@ export interface IncomingShare {
   id: number;
   text: string;
   file: File | null;
+  /** true면 보내지 않고 입력창에만 채운다 (사용 설명서의 예시 문장) */
+  draft?: boolean;
 }
 
 type ImageInput = { mimeType: string; data: string; preview: string };
@@ -320,6 +322,20 @@ export function AssistantSheet({
     if (!open || !incoming || handledShare.current === incoming.id) return;
     handledShare.current = incoming.id;
     onIncomingHandled?.();
+    if (incoming.draft) {
+      // 시트가 열리는 애니메이션 뒤에 채우고 포커스 → 바로 고치거나 보낼 수 있게
+      // (incoming이 바로 비워져 이 효과가 다시 돌기 때문에 타이머는 정리하지 않는다)
+      const text = incoming.text;
+      window.setTimeout(() => {
+        setInput(text);
+        requestAnimationFrame(() => {
+          const el = document.getElementById("assistant-input") as HTMLTextAreaElement | null;
+          el?.focus();
+          el?.setSelectionRange(el.value.length, el.value.length);
+        });
+      }, 250);
+      return;
+    }
     void (async () => {
       let img: ImageInput | null = null;
       if (incoming.file) {
