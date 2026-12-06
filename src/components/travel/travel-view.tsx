@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import {
   BedDouble,
   CalendarRange,
@@ -240,6 +241,7 @@ function TripDetailSheet({
                 {trip.companions ? ` · ${trip.companions}` : ""}
               </SheetDescription>
               {trip.budget ? <p className="mt-1 text-[13px] text-ink-3 tabular-nums">예정 경비 {formatWon(trip.budget)}</p> : null}
+              <DetailButton entity="trips" item={trip} />
               <div className="mt-3 grid grid-cols-2 gap-2">
                 <Button variant="default" onClick={() => copyWithToast(tripSummaryText(trip), "예약번호 요약")}>
                   <ClipboardList strokeWidth={1.75} />

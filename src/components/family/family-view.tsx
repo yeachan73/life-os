@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import {
   Baby,
   CalendarClock,
@@ -24,7 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardTitle, EmptyState, FilterChips, Page, PageHeader, PageSkeleton, Pill, ProgressBar } from "@/components/common";
 import { ChildDialog, FamilyEventDialog, GrowthRecordDialog, MilestoneDialog } from "@/components/family/family-forms";
 import { FAMILY_CATEGORY_LABEL, FAMILY_CATEGORY_ORDER } from "@/lib/constants";
-import { eventOccurrence, occurrenceCount } from "@/lib/domain";
+import { eventEnd, eventOccurrence, occurrenceCount } from "@/lib/domain";
 import {
   ageLabel,
   buildMilestones,
@@ -262,7 +263,9 @@ function ChildTracker({ onEditChild }: { onEditChild: () => void }) {
 
 function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: string; onEdit: () => void; past?: boolean }) {
   const { today, toggleFamilyChecklist, patch, data } = useLife();
-  const days = diffDays(today, date);
+  const end = eventEnd(ev, date);
+  const ongoing = end !== date && date <= today && today <= end;
+  const days = ongoing ? 0 : diffDays(today, date);
   const done = ev.checklist.filter((c) => c.done).length;
   const total = ev.checklist.length;
   const [open, setOpen] = useState(!past && days <= 7 && total > 0 && done < total);
@@ -287,7 +290,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
             days === 0 ? "bg-ink text-background" : days > 0 && days <= 7 ? "bg-brand-soft text-brand" : "bg-surface-2 text-ink-2",
           )}
         >
-          <span className="text-[17px] leading-none font-bold tabular-nums">{dDay(date, today)}</span>
+          <span className="text-[17px] leading-none font-bold tabular-nums">{ongoing ? "진행 중" : dDay(date, today)}</span>
           <span className="mt-1 text-[11px] font-medium tabular-nums opacity-80">{formatMD(date, false)}</span>
         </div>
         <div className="min-w-0 flex-1">
@@ -310,6 +313,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
               </div>
               <h3 className="mt-1.5 text-[17px] leading-snug font-bold text-ink">{ev.title}</h3>
             </div>
+            <DetailButton entity="familyEvents" item={ev} className="-mt-1" />
             <Button variant="ghost" size="icon" aria-label={`${ev.title} 수정`} className="-mt-2 -mr-2 text-ink-3" onClick={onEdit}>
               <Pencil strokeWidth={1.75} className="size-[18px]" />
             </Button>
@@ -317,7 +321,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
           <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-ink-3 tabular-nums">
             <span className="flex items-center gap-1">
               <CalendarDays strokeWidth={1.75} className="size-3.5" />
-              {formatMD(date)}
+              {end !== date ? `${formatMD(date)} ~ ${formatMD(end)} · ${diffDays(date, end) + 1}일` : formatMD(date)}
             </span>
             {ev.time ? (
               <span className="flex items-center gap-1">
@@ -420,11 +424,11 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
   const [showPast, setShowPast] = useState(false);
   const withDate = data.familyEvents.map((ev) => ({ ev, date: eventOccurrence(ev, today) }));
   const filtered = withDate.filter((x) => filter === "all" || x.ev.category === filter);
-  const upcoming = filtered.filter((x) => x.date >= today).sort((a, b) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? "")));
-  const past = filtered.filter((x) => x.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  const upcoming = filtered.filter((x) => eventEnd(x.ev, x.date) >= today).sort((a, b) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? "")));
+  const past = filtered.filter((x) => eventEnd(x.ev, x.date) < today).sort((a, b) => b.date.localeCompare(a.date));
   const options: { value: Filter; label: string; count: number }[] = [
-    { value: "all", label: "전체", count: withDate.filter((x) => x.date >= today).length },
-    ...FAMILY_CATEGORY_ORDER.map((k) => ({ value: k as Filter, label: FAMILY_CATEGORY_LABEL[k], count: withDate.filter((x) => x.ev.category === k && x.date >= today).length })),
+    { value: "all", label: "전체", count: withDate.filter((x) => eventEnd(x.ev, x.date) >= today).length },
+    ...FAMILY_CATEGORY_ORDER.map((k) => ({ value: k as Filter, label: FAMILY_CATEGORY_LABEL[k], count: withDate.filter((x) => x.ev.category === k && eventEnd(x.ev, x.date) >= today).length })),
   ];
   const groups = new Map<string, typeof upcoming>();
   for (const x of upcoming) groups.set(x.date.slice(0, 7), [...(groups.get(x.date.slice(0, 7)) ?? []), x]);

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import { Check, ChevronDown, CreditCard, ExternalLink, Gift, Megaphone, Plus, Ticket } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -74,6 +75,7 @@ function CardPromoItem({ p, onEdit }: { p: CardPromo; onEdit: () => void }) {
         </dl>
         {p.memo ? <span className="mt-2 block truncate text-[12px] text-ink-3">{p.memo}</span> : null}
       </button>
+      <DetailButton entity="cardPromos" item={p} className="-mt-3 mb-1 self-start px-4" />
       {p.status === "active" && info.met ? (
         <div className="border-t border-line p-2">
           <Button variant="outline" className="w-full" onClick={() => setStatus("achieved", `${p.cardName} 조건달성으로 바꿨어요`)}>
@@ -170,6 +172,7 @@ function GifticonItem({ g, onEdit }: { g: Gifticon; onEdit: () => void }) {
           </span>
         </span>
       </button>
+      <DetailButton compact entity="gifticons" item={g} className="self-center" />
       <button
         type="button"
         role="checkbox"
@@ -261,6 +264,7 @@ function RaffleItem({ r, onEdit }: { r: RaffleEvent; onEdit: () => void }) {
             {r.memo ? ` · ${r.memo}` : ""}
           </span>
         </button>
+        <DetailButton compact entity="raffles" item={r} className="self-center" />
         {r.link ? (
           <a
             href={r.link}

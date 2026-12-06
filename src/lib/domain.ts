@@ -219,6 +219,11 @@ export function eventOccurrence(ev: Pick<FamilyEvent, "date" | "repeatYearly">, 
   return thisYear >= today ? thisYear : at(year + 1);
 }
 
+/** 기간 일정의 마지막 날 (하루 일정 · 매년 반복이면 발생일 그대로) */
+export function eventEnd(ev: Pick<FamilyEvent, "date" | "endDate" | "repeatYearly">, occurrence: ISODate): ISODate {
+  return !ev.repeatYearly && ev.endDate && ev.endDate > occurrence ? ev.endDate : occurrence;
+}
+
 /** 몇 번째 기념일인지 (반복 일정의 원래 연도 기준, 0이면 첫해) */
 export function occurrenceCount(ev: FamilyEvent, occurrence: ISODate): number {
   return Number(occurrence.slice(0, 4)) - Number(ev.date.slice(0, 4));
@@ -228,7 +233,7 @@ export function occurrenceCount(ev: FamilyEvent, occurrence: ISODate): number {
 export function upcomingFamilyEvents(events: FamilyEvent[], today: ISODate): { ev: FamilyEvent; date: ISODate }[] {
   return events
     .map((ev) => ({ ev, date: eventOccurrence(ev, today) }))
-    .filter((x) => x.date >= today)
+    .filter((x) => eventEnd(x.ev, x.date) >= today)
     .sort((a, b) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? "")));
 }
 

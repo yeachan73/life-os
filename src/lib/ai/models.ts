@@ -34,6 +34,9 @@ export const DEFAULT_MODELS: Record<ModelPurpose, string> = {
 /** 고른 모델이 실패할 때 한 번 더 시도하는 가볍고 안정적인 모델 */
 export const FALLBACK_MODEL = "gemini-3.5-flash-lite";
 
+/** 대체 모델(Flash-Lite)마저 혼잡할 때 마지막으로 시도하는 다른 모델 (할당량 · 혼잡이 따로라 같이 막히는 일이 드묾) */
+export const ALTERNATE_MODEL = "gemini-3.8-flash";
+
 export function modelsFor(purpose: ModelPurpose): AiModelOption[] {
   return purpose === "fast" ? FAST_MODELS : DEEP_MODELS;
 }

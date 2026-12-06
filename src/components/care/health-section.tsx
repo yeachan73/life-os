@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import { Activity, Check, Flame, HeartPulse, Pencil, Pill as PillIcon, Plus, TrendingDown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -72,6 +73,7 @@ function RoutinesCard({ onEdit }: { onEdit: (t: HealthTarget) => void }) {
                             </span>
                           ) : null}
                         </button>
+                        <DetailButton entity="routines" item={r} />
                         <Button variant="ghost" size="icon" aria-label={`${r.name} 수정`} className="text-ink-3" onClick={() => onEdit({ type: "routine", item: r })}>
                           <Pencil strokeWidth={1.75} className="size-4" />
                         </Button>
@@ -114,7 +116,10 @@ function MetricTile({ metric, onRecord }: { metric: HealthMetric; onRecord: () =
     <article className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4">
       <div className="flex items-center justify-between gap-2">
         <p className="truncate text-[15px] font-semibold text-ink">{metric.label}</p>
-        {st ? <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-semibold", st.className)}>{st.label}</span> : null}
+        <span className="flex shrink-0 items-center gap-1">
+          <DetailButton entity="healthMetrics" item={metric} />
+          {st ? <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-semibold", st.className)}>{st.label}</span> : null}
+        </span>
       </div>
       {last ? (
         <>

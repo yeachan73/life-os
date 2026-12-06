@@ -271,6 +271,7 @@ export function AssistantSheet({
           history,
           snapshot: { ...buildSnapshot(data, today), index: redactNamesDeep(buildEntityIndex(data, today), privacyNames(data)) },
           model: getAiSettings().fastModel,
+          confirm: !getAiSettings().autoApply,
         }),
       });
       const json = (await res.json()) as ChatResponse & { error?: string };

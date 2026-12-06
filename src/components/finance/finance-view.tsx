@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
+import { DetailButton } from "@/components/item-details";
 import Link from "next/link";
 import { BenefitsPanel } from "@/components/finance/benefits-view";
 import { CurationCard } from "@/components/assistant/curation-card";
@@ -162,11 +163,11 @@ function NetWorthCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
       ) : null}
       <ul className="divide-y divide-line">
         {sorted.map((a) => (
-          <li key={a.id}>
+          <li key={a.id} className="flex items-center">
             <button
               type="button"
               onClick={() => onEdit({ type: "asset", item: a })}
-              className="flex min-h-12 w-full items-center gap-3 py-2 text-left transition-transform active:scale-[0.98]"
+              className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 text-left transition-transform active:scale-[0.98]"
             >
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium text-ink">{a.name}</span>
@@ -180,6 +181,7 @@ function NetWorthCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
               </span>
               <ChevronRight strokeWidth={1.75} className="size-4 shrink-0 text-ink-3" />
             </button>
+            <DetailButton compact entity="assets" item={a} />
           </li>
         ))}
       </ul>
@@ -283,6 +285,7 @@ function RecentExpenses({ onAdd }: { onAdd: () => void }) {
                   </span>
                 </span>
                 <span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">-{formatNumber(e.amount)}</span>
+                <DetailButton compact entity="expenses" item={e} />
                 <Button
                   variant="ghost"
                   size="icon"
@@ -400,6 +403,7 @@ function FixedCostItem({ s, onEdit }: { s: FixedCost; onEdit: (t: EditTarget) =>
           ) : null}
         </span>
       </button>
+      <DetailButton compact entity="fixedCosts" item={s} className="self-center" />
       <label className="flex w-12 shrink-0 cursor-pointer items-center justify-center">
         <Switch
           checked={s.active}
@@ -589,6 +593,7 @@ function WishlistCard({ onEdit, onAdd }: { onEdit: (t: EditTarget) => void; onAd
                   {formatWon(w.price)}
                 </span>
               </button>
+              <DetailButton compact entity="wishlist" item={w} />
             </li>
           ))}
         </ul>

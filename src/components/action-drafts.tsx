@@ -6,6 +6,7 @@
  * AI · 규칙 엔진이 만든 액션은 바로 저장하지 않고 Draft로 바꿔
  * ① 핵심 필드 인라인 편집 ② 항목별 포함/제외 ③ [반영하기] 뒤 토스트 [되돌리기]로 배치 전체 취소 를 거친다.
  */
+import { mergeExtras } from "@/lib/extras";
 import {
   CalendarClock,
   CalendarPlus,
@@ -33,6 +34,7 @@ import { applyGeneric, BATCH, genericIssue, isGeneric, resolveGeneric } from "@/
 import { redactNamesDeep } from "@/lib/ai/privacy";
 import { privacyNames } from "@/lib/ai/snapshot";
 import { GenericDraftBody } from "@/components/generic-draft";
+import { ExtrasEditor } from "@/components/item-details";
 import { useLife } from "@/lib/store";
 import { cn, formatWon, uid } from "@/lib/utils";
 import type { AppData, CardPromoStatus, ExpenseCategory, FamilyEventCategory, ISODate } from "@/types";
@@ -146,7 +148,8 @@ export function draftIssue(d: Draft, data: AppData, today: ISODate): string | nu
     case "ADD_RAFFLE_EVENT":
       return a.title.trim() && a.announceAt ? null : "이벤트명 · 발표일을 확인해주세요";
     case "ADD_SCHEDULE":
-      return a.title.trim() && a.date ? null : "일정 이름 · 날짜를 확인해주세요";
+      if (!a.title.trim() || !a.date) return "일정 이름 · 날짜를 확인해주세요";
+      return a.endDate && a.endDate < a.date ? "종료일이 시작일보다 앞서요" : null;
     case "COMPLETE_CYCLE":
       return d.refId !== NONE && a.date ? null : "주기 항목을 골라주세요";
     case "CHECK_HABIT": {
@@ -323,9 +326,10 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
                 <Input id={id("t")} value={a.title} onChange={(e) => set({ title: e.target.value })} />
               </Field>
               <div className="grid grid-cols-[1fr_6.5rem] gap-2">
-                {dateField("날짜", a.date, (v) => set({ date: v }))}
+                {dateField(a.endDate ? "시작일" : "날짜", a.date, (v) => set({ date: v }))}
                 {timeField(a.time, (v) => set({ time: v }))}
               </div>
+              {a.endDate ? dateField("종료일", a.endDate, (v) => set({ endDate: v || undefined }), "end") : null}
               <Field label="분류" htmlFor={id("c")}>
                 <SelectField
                   id={id("c")}
@@ -415,6 +419,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
             </>
           ) : null}
           {isGeneric(a) ? <GenericDraftBody draft={draft} action={a} onChange={onChange} /> : null}
+          {a.type === "ADD_SCHEDULE" || a.type === "ADD_EXPENSE" || a.type === "ADD_GIFTICON" ? <ExtrasEditor idPrefix={id("ex")} value={a.extras} onChange={(v) => set({ extras: v })} /> : null}
           {a.type === "ADD_HOBBY_SESSION" ? (
             <>
               <div className="grid grid-cols-[8rem_1fr] gap-2">
@@ -524,6 +529,7 @@ export function useApplyDrafts() {
             category: a.category,
             date: a.date,
             ...(a.memo?.trim() ? { memo: a.memo.trim() } : {}),
+            extras: mergeExtras(undefined, a.extras),
           });
           undos.push(() => remove("expenses", id));
           const promo = data.cardPromos.find((p) => p.id === d.promoId);
@@ -556,6 +562,7 @@ export function useApplyDrafts() {
             amount: a.amount,
             expiresAt: a.expiresAt,
             memo: a.memo,
+            extras: mergeExtras(undefined, a.extras),
             used: false,
           });
           undos.push(() => remove("gifticons", id));
@@ -597,8 +604,10 @@ export function useApplyDrafts() {
             title: a.title.trim(),
             category: a.category,
             date: a.date,
+            endDate: a.endDate && a.endDate > a.date ? a.endDate : undefined,
             time: a.time,
             location: a.location,
+            extras: mergeExtras(undefined, a.extras),
             repeatYearly: false,
             isBig: false,
             checklist: [],

@@ -3,7 +3,7 @@ import { callGemini, envModel, isGeminiConfigured, type GeminiContent, type Gemi
 import { actionItemSchema } from "@/lib/ai/gemini-ingest";
 import { modelLabel, resolveModel } from "@/lib/ai/models";
 import { coerceSnapshot } from "@/lib/ai/snapshot-guard";
-import { findDates, sanitizeActions, type IngestAction, type IngestType } from "@/lib/ingest";
+import { findDates, fixExpenseAmounts, repairScheduleDates, sanitizeActions, type IngestAction, type IngestType } from "@/lib/ingest";
 import { requireApiUser } from "@/lib/supabase/api-guard";
 import { ENTITY_KEYS, entityCatalogText } from "@/lib/ai/entities";
 
@@ -33,16 +33,16 @@ const KV = {
   items: { type: "OBJECT", properties: { key: S, value: { type: "STRING", description: "항상 문자열. 숫자 · true/false · YYYY-MM-DD도 문자열로, 지우기는 \"null\"" } }, required: ["key", "value"] },
 };
 const GENERIC_SCHEMA = {
-  creates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, parent: S, fields: KV }, required: ["entity", "fields"] } },
-  updates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, target: S, parent: S, changes: KV }, required: ["entity", "changes"] } },
+  creates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, parent: S, fields: KV, extras: KV }, required: ["entity", "fields"] } },
+  updates: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, target: S, parent: S, changes: KV, extras: KV }, required: ["entity", "changes"] } },
   deletes: { type: "ARRAY", items: { type: "OBJECT", properties: { entity: ENTITY, target: S, parent: S }, required: ["entity", "target"] } },
   logs: {
     type: "ARRAY",
-    items: { type: "OBJECT", properties: { entity: ENTITY, target: S, date: S, value: { type: "NUMBER" }, note: S, undo: { type: "BOOLEAN" } }, required: ["entity", "target", "date"] },
+    items: { type: "OBJECT", properties: { entity: ENTITY, target: S, date: S, value: { type: "STRING", description: "숫자만 문자열로 (예: \"4500\", \"72.4\"). 소수점 아래 0을 붙이지 마" }, note: S, undo: { type: "BOOLEAN" } }, required: ["entity", "target", "date"] },
   },
 };
 
-type RawOut = { reply?: unknown; proposedActions?: unknown; creates?: unknown; updates?: unknown; deletes?: unknown; logs?: unknown };
+type RawOut = { intents?: unknown; unhandled?: unknown; reply?: unknown; proposedActions?: unknown; creates?: unknown; updates?: unknown; deletes?: unknown; logs?: unknown };
 const list = (v: unknown) => (Array.isArray(v) ? (v as Record<string, unknown>[]).filter((x) => x && typeof x === "object") : []);
 
 /** 나뉜 배열을 하나의 액션 목록으로 (검증은 sanitizeActions가 한다) */
@@ -68,7 +68,8 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비�
 
 답변(reply) 규칙:
 - 존댓말(해요체), 담백하고 구체적으로. 이모지 금지. 질문 답변은 4~8줄 이내, 필요하면 "- " 목록.
-- 액션을 만들었으면 reply는 무엇을 반영하는지 1~3줄로 짧게 요약 (예: "점심 김밥 4,500원 지출과 비타민D 복용을 기록할게요.").
+- 액션을 만들었으면 reply는 무엇을 반영하는지 1~3줄로 짧게 요약 (예: "점심 김밥 4,500원 지출과 비타민D 복용을 기록할게요."). 날짜 · 기간 · 금액처럼 해석한 값을 구체적으로 적어서 사용자가 맞는지 바로 볼 수 있게 해.
+- 만들지 않은 걸 만들었다고 말하지 마. 액션에 실제로 넣은 것만 요약해.
 - 금액 · 날짜 · D-day는 스냅샷 숫자를 그대로 인용. 답변 속 날짜는 "12월 4일 (금)"처럼, YYYY-MM-DD는 액션에만. 스냅샷에 없는 사실을 지어내지 마.
 - 여러 영역을 엮어서 답하면 좋아(예: 기프티콘 만료 + 주말 일정, 카드 실적 + 예정 지출). 모르는 건 모른다고 해.
 
@@ -79,6 +80,12 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비�
 - 영수증 · 승인 문자 · 기프티콘 · 예약 확인 화면 · 건강검진 결과지 사진을 받으면 보이는 내용 그대로 액션으로 바꿔. 보이지 않는 값은 지어내지 마.
 - 말 속의 세부 정보(가게 · 장소 · 사람 · 스타일 · 시술 · 제품 · 브랜드 · 느낌 · 이유)는 버리지 말고 그 기록의 메모에 짧게 남겨. 지출 · 주기 완료 · 습관 체크는 memo, logs는 note. 사실만 " · "로 이어 짧게 (예: "강남 OO헤어 · 김원장 · 펌"). 금액 · 날짜처럼 다른 칸에 들어가는 값은 반복하지 말고, 세부 정보가 없으면 비워. 지출 메모는 ADD_EXPENSE의 memo에 넣어 — 같은 지출을 creates로 또 만들지 마.
 - logs · COMPLETE_CYCLE · CHECK_HABIT의 대상은 index에 실제로 있는 항목만. 말한 영양제 · 루틴 · 습관 · 관리 항목이 index에 없으면 비슷한 다른 항목에 기록하지 말고 creates로 새 항목을 만들어 (예: 없는 "비타민D"를 "오메가3"에 체크하지 마).
+- 앱에 딱 맞는 칸이 없는 정보도 버리지 마. 칸이 있으면 그 칸에, 없으면 extras(추가 정보: 라벨 → 값)에 넣어. extras는 creates · updates · ADD_SCHEDULE · ADD_EXPENSE · ADD_GIFTICON에 붙일 수 있어.
+  - 라벨은 2~6글자 명사로 짧게 ("담당", "보증 기간", "퇴소일", "받을 날", "용량"). 스냅샷 extraLabels에 같은 의미의 라벨이 있으면 새로 만들지 말고 그대로 써.
+  - 값에 날짜가 들어가면 YYYY-MM-DD, 금액은 원 단위 숫자만.
+  - 이미 있는 항목에 정보만 덧붙이면 updates에 changes는 비우고([]) extras만 넣어.
+  - 그날 한 일의 세부(가게 · 사람 · 스타일)는 지금처럼 memo/note, 항목 자체의 성질(담당 · 보증 · 연락처 · 용량 · 규칙)은 extras.
+- 그래도 넣을 데이터 종류가 아예 없거나 꼭 필요한 정보(날짜 · 금액 등)를 알 수 없으면 지어내지 말고 unhandled에 적고, reply에서 무엇을 못 넣었는지 · 무엇을 알려주면 되는지 솔직하게 말해.
 - 아래 전용 타입에 딱 맞으면 proposedActions에, 그 밖의 모든 일은 범용 배열(creates · updates · deletes · logs)에 넣어.
 
 전용 타입 (proposedActions):
@@ -86,7 +93,7 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비�
   ADD_GIFTICON(brand, item, amount, expiresAt, memo)
   ADD_RAFFLE_EVENT(title, enteredAt, announceAt, link)
   COMPLETE_CYCLE(careName — index.careItems 중 하나, date, memo) — 주기 관리 항목을 했음
-  ADD_SCHEDULE(title, date, time, scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location) — 새 약속 · 일정
+  ADD_SCHEDULE(title, date, endDate, time, scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location) — 새 약속 · 일정. 며칠 · 몇 주 이어지는 일정(산후조리원 · 입원 · 휴가 등)은 date=시작일, endDate=마지막 날
   CHECK_HABIT(habitTitle — index.habits 중 하나, date, memo)
   USE_GIFTICON(brand, item — 안 쓴 기프티콘 중 하나)
   SET_CARD_STATUS(cardName — index.cardPromos 중 하나, status=active|achieved|cancel-wait|cancelled)
@@ -114,15 +121,45 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비�
   "유튜브 프리미엄 14900원으로 올랐어" → updates [{entity:"fixedCosts", target:…, changes:[{key:"amount",value:"14900"}]}]
   "월 예산 150만원으로" → updates [{entity:"profile", changes:[{key:"monthlyBudget",value:"1500000"}]}]
   "1월 10일~14일 오사카 여행, 대한항공 KE723 10일 9시 출발" → creates [{entity:"trips", fields:[title:"오사카 여행", destination:"오사카", startDate, endDate]}, {entity:"trips.flights", parent:"오사카 여행", fields:[airline:"대한항공", flightNo:"KE723", date, departTime:"09:00"]}]
+  "3월 2일부터 OO조리원 2주 예약했어, 연락처 02-123-4567이고 퇴소 때 잔금 150만원" → proposedActions [ADD_SCHEDULE(title:"산후조리원", date:"(해당 연도)-03-02", endDate:"(해당 연도)-03-15", scheduleCategory:"hospital", location:"OO조리원", extras:[{key:"연락처",value:"02-123-4567"},{key:"잔금",value:"1500000"}])]
+  "머리는 항상 강남 OO헤어 김원장님한테 해" → updates [{entity:"careItems", target:index.careItems의 머리 항목, changes:[{key:"action.placeName",value:"강남 OO헤어"}], extras:[{key:"담당",value:"김원장"}]}]  (자주 가는 곳은 칸이 있으니 칸에, 담당은 칸이 없으니 extras에)
+  "식기세척기 89만원에 샀어, 보증 2년 모델 DW-500" → proposedActions [ADD_EXPENSE(title:"식기세척기", amount:890000, category:"living", date:오늘, extras:[{key:"보증 기간",value:"2년"},{key:"모델명",value:"DW-500"}])]
   "어제 스타벅스 지출 지워줘" → deletes [{entity:"expenses", target:index.expenses에서 그 항목 문자열}]
   "피아노 30분 연습했어" → logs [{entity:"hobbies", target:"피아노", date:오늘, value:30}]
   "오늘 영어 공부했어" → logs [{entity:"habits", target:index.habits의 영어 문자열, date:오늘}]  (습관 체크 · 주기 완료도 logs로 해도 돼)
   "어제 운동 체크 잘못했어" → logs [{entity:"habits", target:…, date:어제, undo:true}]
 
+- 기간 말("2주" · "10일" · "3박 4일" · "~까지")은 그 일정이 이어지는 기간이야. endDate = 시작일 + (일수 − 1): 2주 = 14일 → 시작일+13일, 3박 4일 → 시작일+3일. 예약한 날(오늘)이 아니라 이용 시작일이 date야. 시작일을 모르면 스냅샷(출산 예정일 등)으로 추정하고 reply에 "○일부터로 잡았어요, 다르면 고쳐주세요"라고 말해. 이미 있는 일정에 기간만 알려주면 updates로 endDate를 넣어.
 - 날짜는 YYYY-MM-DD. "어제"는 오늘-1일, "그제"는 -2일, "지난주 금요일"은 오늘 기준으로 계산해. 날짜 말이 없으면 오늘.
 - 마지막으로 점검: 사용자 문장의 모든 일(지출 · 복용 · 측정 · 해지 · 구매 · 변경 · 예약 · 추가 · 삭제)이 각각 액션으로 들어갔는지 확인해.`;
 
 const CATALOG = entityCatalogText();
+
+/** 확인 후 반영(기본): 아직 저장 전이라 제안하는 말투로, 질문으로 끝낸다 */
+const CONFIRM_MODE = `반영 방식: 사용자가 카드를 보고 [반영하기]를 눌러야 저장돼. 액션을 만들었으면 reply는 "~로 기록할까요?" · "이렇게 반영할까요?"처럼 확인을 묻는 말로 끝내. "추가했어요" · "기록했어요"처럼 이미 저장한 것처럼 말하지 마.`;
+const APPLY_MODE = `반영 방식: 액션은 바로 저장돼(사용자가 되돌릴 수 있음). reply는 "~를 기록했어요"처럼 반영한 내용을 요약해.`;
+
+/** 두 글이 3글자 이상 같은 부분을 가지는지 (공백 무시) */
+function sharesWord(a: string, b: string): boolean {
+  const x = a.replace(/\(.*$/, "").replace(/\s/g, "");
+  const y = b.replace(/\s/g, "");
+  for (let i = 0; i + 3 <= x.length; i++) if (y.includes(x.slice(i, i + 3))) return true;
+  return false;
+}
+
+/** 액션이 가리키는 이름들 (제목 · 대상 · 필드 제목) */
+function actionText(a: IngestAction): string {
+  const o = a as unknown as Record<string, unknown>;
+  const f = (o.fields ?? {}) as Record<string, unknown>;
+  return [o.title, o.target, o.careName, o.habitTitle, o.hobbyName, o.brand, f.title, f.name].filter((v) => typeof v === "string").join(" ");
+}
+
+/** 만들지 못한 일을 답변 끝에 솔직하게 덧붙인다 */
+function missedNote(dropped: string[], unhandled: unknown): string {
+  const items = [...new Set([...dropped, ...(Array.isArray(unhandled) ? unhandled.map((u) => str(u, 40)).filter(Boolean) : [])])].slice(0, 4);
+  if (!items.length) return "";
+  return `\n\n다만 ${items.map((x) => `'${x}'`).join(", ")}은(는) 필요한 정보가 빠졌거나 넣을 곳이 없어서 아직 반영하지 못했어요. 날짜 · 금액 같은 걸 조금 더 알려주시면 다시 정리할게요.`;
+}
 
 /** 문장에 지난 날짜가 딱 하나("어제" 등)만 있으면, 날짜를 빠뜨린 기록 액션의 기본 날짜로 쓴다 */
 function singlePastDate(message: string, today: string): string | undefined {
@@ -143,7 +180,7 @@ export async function GET() {
 
 /**
  * POST /api/ai/chat
- * body: { message, image?, history?: {role:"user"|"assistant", text}[], snapshot, today, model? }
+ * body: { message, image?, history?: {role:"user"|"assistant", text}[], snapshot, today, model?, confirm? }
  * → { source, aiStatus, model?, reply, proposedActions[] }
  * 데이터를 저장하지 않는다. proposedActions는 클라이언트 미리보기 카드 → 사용자가 [반영하기].
  */
@@ -157,6 +194,8 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid JSON" }, { status: 400 });
   }
   const message = str(body.message, 4_000);
+  // 확인 후 반영(기본)이면 답변을 "이렇게 반영할까요?" 말투로
+  const confirm = body.confirm !== false;
   const img = body.image as { mimeType?: unknown; data?: unknown } | undefined;
   const image =
     img && typeof img.mimeType === "string" && IMAGE_TYPES.includes(img.mimeType) && typeof img.data === "string" && img.data.length <= MAX_IMAGE_B64
@@ -206,33 +245,60 @@ export async function POST(request: Request) {
     const parts: GeminiPart[] = [{ text: message || "(이미지를 보냈어요. 내용을 읽고 필요한 실행을 제안해줘.)" }];
     if (image) parts.push({ inlineData: image });
     contents.push({ role: "user", parts });
-    const { data: out, model: used } = await callGemini<RawOut>({
+    const ask = () => callGemini<RawOut>({
       model,
-      system: `${SYSTEM_PROMPT}\n\n데이터 종류 (entity [이름 / 탭] (부모 · LOG 가능 여부): 필드키(라벨: 타입), * = 추가할 때 필수):\n${CATALOG}\n\n오늘: ${today} (${snapshot.weekday})\n데이터 스냅샷:\n${JSON.stringify(snapshot)}`,
+      system: `${SYSTEM_PROMPT}\n\n${confirm ? CONFIRM_MODE : APPLY_MODE}\n\n데이터 종류 (entity [이름 / 탭] (부모 · LOG 가능 여부): 필드키(라벨: 타입), * = 추가할 때 필수):\n${CATALOG}\n\n오늘: ${today} (${snapshot.weekday})\n데이터 스냅샷:\n${JSON.stringify(snapshot)}`,
       contents,
       temperature: 0.4,
-      timeoutMs: 30_000,
+      // 평소 1~7초. 혼잡하면 오래 기다리지 않고 다른 모델로 넘긴다(gemini-core)
+      timeoutMs: 15_000,
       schema: {
         type: "OBJECT",
         properties: {
           intents: { type: "ARRAY", items: { type: "STRING" }, description: "사용자 말에서 앱에 반영할 일을 하나씩 (질문만 했으면 빈 배열)" },
+          unhandled: { type: "ARRAY", items: { type: "STRING" }, description: "넣을 데이터 종류가 없거나 필요한 정보가 없어 액션으로 만들지 못한 일 (없으면 빈 배열)" },
           proposedActions: { type: "ARRAY", items: actionItemSchema(CHAT_TYPES) },
           ...GENERIC_SCHEMA,
           reply: { type: "STRING" },
         },
         // 할 일 목록 → 액션 → 답변 순서로 쓰게 해서 빠뜨림을 줄이고, 답변이 실제 액션과 어긋나지 않게 한다
-        propertyOrdering: ["intents", "proposedActions", "creates", "updates", "deletes", "logs", "reply"],
+        propertyOrdering: ["intents", "proposedActions", "creates", "updates", "deletes", "logs", "unhandled", "reply"],
         required: ["intents", "reply"],
       },
     });
-    const reply = str(out.reply, 3_000);
-    if (!reply) throw new Error("empty reply");
+    let { data: out, model: used } = await ask();
+    if (process.env.CHAT_DEBUG) console.log("[chat] raw:", JSON.stringify(out));
+    let dropped: string[] = [];
+    let actions = sanitizeActions(repairScheduleDates(mergeActions(out), message, today), today, singlePastDate(message, today), dropped);
+    // 할 일(intents)은 적어놓고 액션을 비워 보내는 경우가 가끔 있다 → 한 번 더 시킨다
+    if (actions.length === 0 && Array.isArray(out.intents) && out.intents.length > 0) {
+      console.warn("[chat] intents without actions, retrying:", JSON.stringify(out).slice(0, 600));
+      contents.push({ role: "model", parts: [{ text: JSON.stringify(out) }] }, { role: "user", parts: [{ text: "intents에 적은 일의 액션(proposedActions · creates · updates · deletes · logs)이 비어 있어. 빠짐없이 채워서 다시 답해." }] });
+      const again = await ask().catch(() => undefined);
+      const droppedAgain: string[] = [];
+      const retried = again ? sanitizeActions(repairScheduleDates(mergeActions(again.data), message, today), today, singlePastDate(message, today), droppedAgain) : [];
+      if (again && retried.length && str(again.data.reply, 3_000)) {
+        out = again.data;
+        used = again.model;
+        actions = retried;
+        dropped = droppedAgain;
+      }
+    }
+    fixExpenseAmounts(actions, message);
+    if (dropped.length) console.warn("[chat] dropped invalid actions:", dropped.join(", "));
+    // 같은 일을 다른 액션이 이미 처리했으면(예: 빈 일정 + 기존 일정 수정) 못 했다고 말하지 않는다
+    dropped = dropped.filter((name) => !actions.some((x) => sharesWord(name, actionText(x))));
+    const base = str(out.reply, 3_000);
+    if (!base) throw new Error("empty reply");
+    // 확인 모드인데 "추가할게요"로 끝나면 질문을 붙인다 (삭제 · 수정도 카드 확인 후 반영)
+    const question = confirm && actions.length && !/까요\?|나요\?|세요\?/.test(base) ? "\n이렇게 반영할까요?" : "";
+    const reply = base + question + missedNote(dropped, out.unhandled);
     return Response.json({
       source: "gemini",
       aiStatus: "gemini",
       model: modelLabel(used),
       reply,
-      proposedActions: sanitizeActions(mergeActions(out), today, singlePastDate(message, today)),
+      proposedActions: actions,
     } satisfies ChatResponse);
   } catch (error) {
     console.warn("[chat] Gemini failed, using rule-based fallback:", error);

@@ -7,6 +7,8 @@
  *   1행으로 그대로 옮기고, 2단계에서 컬렉션별 테이블로 쪼갠다. (docs: PROGRESS.md "Supabase 이관 계획")
  */
 
+import type { Extras } from "@/lib/extras";
+
 export type ID = string;
 /** 로컬 날짜 `YYYY-MM-DD` */
 export type ISODate = string;
@@ -29,6 +31,8 @@ export interface CareActionMeta {
 
 export interface CareItem {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   category: CareCategory;
   /** 권장 주기(일) */
@@ -53,6 +57,8 @@ export interface HealthRecord {
 /** 본인 건강검진 핵심 수치 (주기·관리 탭 > 건강 기록) */
 export interface HealthMetric {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   label: string;
   unit: string;
   refMin?: number;
@@ -67,6 +73,8 @@ export type RoutineTiming = "morning" | "lunch" | "evening" | "night";
 /** 영양제 · 생활 루틴 (주기·관리 탭 > 건강 기록) */
 export interface Routine {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   kind: "supplement" | "routine";
   timing: RoutineTiming;
@@ -92,6 +100,8 @@ export type ExpenseCategory =
 /** 변동 지출. 고정비(보험·통신·구독)는 `FixedCost`로만 관리해 이중 집계를 막는다. */
 export interface Expense {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   title: string;
   amount: number;
   category: ExpenseCategory;
@@ -103,6 +113,8 @@ export type AssetType = "cash" | "savings" | "investment" | "pension" | "realest
 
 export interface Asset {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   institution: string;
   type: AssetType;
@@ -117,6 +129,8 @@ export type BillingCycle = "monthly" | "yearly";
 /** 고정비 (보험료, 통신비, 구독, 멤버십) */
 export interface FixedCost {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   category: FixedCostCategory;
   cycle: BillingCycle;
@@ -145,6 +159,8 @@ export type RewardKind = "airline" | "hotel" | "card" | "shopping";
  */
 export interface RewardProgram {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   group: RewardGroup;
   kind: RewardKind;
   name: string;
@@ -169,6 +185,8 @@ export type WishPriority = "high" | "mid" | "low";
 
 export interface WishItem {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   price: number;
   priority: WishPriority;
@@ -188,6 +206,8 @@ export type CardPromoStatus = "active" | "achieved" | "cancel-wait" | "cancelled
 /** 신용카드 신규 발급 · 실적 이벤트와 해지 시점 관리 */
 export interface CardPromo {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   cardName: string;
   /** 이벤트 내용 (예: "3개월 30만원 이용 시 15만원 캐시백") */
   event: string;
@@ -210,6 +230,8 @@ export interface CardPromo {
 /** 기프티콘 · 쿠폰 */
 export interface Gifticon {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   brand: string;
   item: string;
   amount?: number;
@@ -225,6 +247,8 @@ export type RaffleResult = "pending" | "won" | "lost";
 /** 리뷰 · 응모 이벤트 */
 export interface RaffleEvent {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   title: string;
   enteredAt: ISODate;
   /** 당첨자 발표일 */
@@ -289,6 +313,8 @@ export interface TripPlan {
 
 export interface Trip {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   title: string;
   destination: string;
   startDate: ISODate;
@@ -311,9 +337,13 @@ export type FamilyEventCategory = "birthday" | "anniversary" | "occasion" | "gat
 /** 가족 일정 · 경조사 */
 export interface FamilyEvent {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   title: string;
   category: FamilyEventCategory;
   date: ISODate;
+  /** 기간 일정의 마지막 날 (예: 산후조리원 2주 → 퇴소일). 없으면 하루 일정 */
+  endDate?: ISODate;
   time?: string;
   location?: string;
   memo?: string;
@@ -365,6 +395,8 @@ export type HabitArea = "study" | "fitness";
 /** 꾸준함 트래커 (학습 · 운동) — 주간 목표 횟수 + 원터치 체크인 */
 export interface Habit {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   title: string;
   area: HabitArea;
   /** 주당 목표 횟수 (1~7) */
@@ -409,6 +441,8 @@ export interface HobbySession {
 
 export interface Hobby {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (라벨 → 값). 화면에는 [자세히]에서만 */
+  extras?: Extras;
   name: string;
   kind: HobbyKind;
   projects: HobbyProject[];

@@ -9,6 +9,7 @@
  * 새 필드를 앱에 추가하면 여기에도 한 줄 추가하면 AI가 바로 다룰 수 있다.
  */
 import type { AppData, ISODate } from "@/types";
+import { mergeExtras, type Extras } from "@/lib/extras";
 import {
   ASSET_TYPE_LABEL,
   CARE_CATEGORY_LABEL,
@@ -395,7 +396,8 @@ export const ENTITIES: EntitySpec[] = [
     fields: [
       { key: "title", label: "일정", type: "text", required: true },
       { key: "category", label: "분류", type: "enum", options: opts(FAMILY_CATEGORY_LABEL) },
-      { key: "date", label: "날짜", type: "date", required: true },
+      { key: "date", label: "날짜 · 시작일", type: "date", required: true },
+      { key: "endDate", label: "종료일(며칠 · 몇 주 이어지는 일정만)", type: "date" },
       { key: "time", label: "시각", type: "time" },
       { key: "location", label: "장소", type: "text" },
       { key: "memo", label: "메모", type: "text" },
@@ -571,7 +573,11 @@ export function setPath<T extends Item>(item: T, path: string, value: unknown): 
 /** 필드 묶음을 항목에 덮어쓴다 (null/undefined 값은 그 필드를 지운다) */
 export function applyFields<T extends Item>(item: T, fields: Item): T {
   let out = item;
-  for (const [k, v] of Object.entries(fields)) out = setPath(out, k, v === null ? undefined : v);
+  for (const [k, v] of Object.entries(fields)) {
+    // 추가 정보는 통째로 바꾸지 않고 라벨별로 합친다 (null 라벨은 지우기)
+    if (k === "extras") out = { ...out, extras: mergeExtras(out.extras as Extras | undefined, v as Record<string, string | null>) };
+    else out = setPath(out, k, v === null ? undefined : v);
+  }
   return out;
 }
 

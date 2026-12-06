@@ -8,7 +8,7 @@
  * 순수 함수만 두어 클라이언트 · `/api/ai/briefing` 서버가 같은 결과를 낸다.
  */
 import type { AppData, CareItem, FamilyEvent, Hobby, Habit, ISODate, Trip } from "@/types";
-import { careInfo, eventOccurrence, hobbyLastActivity, lastDate, nextBillingDate, upcomingTrips } from "@/lib/domain";
+import { careInfo, eventEnd, eventOccurrence, hobbyLastActivity, lastDate, nextBillingDate, upcomingTrips } from "@/lib/domain";
 import { buildMilestones, type Milestone } from "@/lib/family";
 import { addDays, addMonths, diffDays, startOfMonth } from "@/lib/date";
 import { FAMILY_CATEGORY_LABEL } from "@/lib/constants";
@@ -68,6 +68,7 @@ function familyEvent(ev: FamilyEvent, date: ISODate): TimelineEvent {
     title: ev.title,
     label: FAMILY_CATEGORY_LABEL[ev.category],
     date,
+    endDate: eventEnd(ev, date) !== date ? eventEnd(ev, date) : undefined,
     time: ev.time,
     fixed: true,
     movable: ev.category === "hospital" || ev.category === "gathering",
@@ -122,7 +123,7 @@ export function getAllTimelineEvents(
   }
   for (const ev of data.familyEvents) {
     const date = eventOccurrence(ev, from);
-    if (date >= from && date <= to) out.push(familyEvent(ev, date));
+    if (date <= to && eventEnd(ev, date) >= from) out.push(familyEvent(ev, date));
   }
   if (data.child) {
     for (const m of buildMilestones(data.child, data.milestones, today)) {
@@ -183,6 +184,12 @@ export function agendaWithin(data: AppData, today: ISODate, days = 14): AgendaIt
     }
     // 권장 기간만 있는 육아 행정·준비 항목은 일정표가 아니라 할 일 목록에서 다룬다
     if (e.source === "baby" && !e.fixed && (e.label === "행정·신청" || e.label === "출산 준비")) continue;
+    // 며칠 이어지는 가족 일정(예: 산후조리원 2주)은 시작 · 끝 두 줄로
+    if (e.endDate && e.endDate !== e.date) {
+      if (e.date >= today) out.push({ key: `${e.key}:start`, date: e.date, time: e.time, title: `${e.title} 시작`, label: e.label, source: e.source, href: e.href });
+      if (e.endDate <= to) out.push({ key: `${e.key}:end`, date: e.endDate, title: `${e.title} 끝`, label: e.label, source: e.source, href: e.href });
+      continue;
+    }
     out.push({ key: e.key, date: e.date, time: e.time, title: e.title, label: e.label, source: e.source, href: e.href });
   }
   return out.sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));

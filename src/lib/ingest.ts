@@ -6,15 +6,22 @@
  * - 실제 저장은 사용자가 미리보기에서 고치고 [바로 반영하기]를 눌렀을 때만 일어난다 (오인식 안전장치).
  */
 import type { CardPromoStatus, ExpenseCategory, FamilyEventCategory, ISODate } from "@/types";
+import { parseExtras } from "@/lib/extras";
 import { addDays, fromISO, nextWeekday } from "@/lib/date";
-import { coerceFields, entitySpec, type EntityKey } from "@/lib/ai/entities";
+import { coerceFields, coerceValue, entitySpec, type EntityKey } from "@/lib/ai/entities";
+
+/** 칸 이름 비교: 괄호 설명 · 공백 무시 ("자주 가는 곳" = "자주가는곳") */
+const sameLabel = (a: string, b: string) => {
+  const n = (t: string) => t.split("(")[0].replace(/\s/g, "");
+  return n(a) === n(b);
+};
 
 export type IngestAction =
-  | { type: "ADD_EXPENSE"; title: string; amount: number; category: ExpenseCategory; date: ISODate; cardName?: string; memo?: string }
-  | { type: "ADD_GIFTICON"; brand: string; item: string; amount?: number; expiresAt: ISODate; memo?: string }
+  | { type: "ADD_EXPENSE"; title: string; amount: number; category: ExpenseCategory; date: ISODate; cardName?: string; memo?: string; extras?: Record<string, string | null> }
+  | { type: "ADD_GIFTICON"; brand: string; item: string; amount?: number; expiresAt: ISODate; memo?: string; extras?: Record<string, string | null> }
   | { type: "ADD_RAFFLE_EVENT"; title: string; enteredAt: ISODate; announceAt: ISODate; link?: string; memo?: string }
   | { type: "COMPLETE_CYCLE"; careName: string; date: ISODate; memo?: string }
-  | { type: "ADD_SCHEDULE"; title: string; date: ISODate; time?: string; category: FamilyEventCategory; location?: string }
+  | { type: "ADD_SCHEDULE"; title: string; date: ISODate; endDate?: ISODate; time?: string; category: FamilyEventCategory; location?: string; extras?: Record<string, string | null> }
   /* 아래는 AI 비서 · 심층 큐레이션의 '기존 항목 갱신' 액션 — 이름으로 오고, 클라이언트가 실제 항목에 연결한다 */
   | { type: "CHECK_HABIT"; habitTitle: string; date: ISODate; memo?: string }
   | { type: "USE_GIFTICON"; brand: string; item?: string }
@@ -86,12 +93,16 @@ const HHMM = /^\d{2}:\d{2}$/;
 const FAMILY_CATEGORIES: FamilyEventCategory[] = ["birthday", "anniversary", "occasion", "gathering", "hospital"];
 const isDate = (v: unknown): v is ISODate => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(fromISO(v).getTime());
 const str = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+/** 측정값처럼 소수 · 음수도 되는 숫자 (문자열 "72.4"도) */
+const toFloat = (v: unknown) => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() ? Number(v.replace(/[^\d.-]/g, "")) : NaN;
+  return Number.isFinite(n) ? n : undefined;
+};
 const num = (v: unknown) => {
   const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.replace(/[^\d.]/g, "")) : NaN;
   return Number.isFinite(n) && n > 0 ? Math.round(n) : undefined;
 };
 
-/** LLM · 외부 입력을 검증된 액션으로 — 형식이 틀린 항목은 버린다 */
 /**
  * 모델이 흔히 어기는 형식을 흡수한다: 필드를 fields 대신 title · date · time · amount 같은 평평한 칸에 넣은 경우.
  * 같은 이름의 필드가 있으면 그대로, 없으면 종류의 대표 필드(첫 필수 글자 · 날짜 · 시각 · 금액)로 옮긴다.
@@ -119,12 +130,32 @@ function flatFallback(spec: NonNullable<ReturnType<typeof entitySpec>>, o: Recor
   return out;
 }
 
-export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISODate): IngestAction[] {
+/** LLM · 외부 입력을 검증된 액션으로 — 형식이 틀린 항목은 버리고, dropped를 주면 버린 항목의 이름을 모아준다 */
+export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISODate, dropped?: string[]): IngestAction[] {
   if (!Array.isArray(raw)) return [];
   const out: IngestAction[] = [];
   for (const r of raw.slice(0, 20)) {
     if (!r || typeof r !== "object") continue;
     const o = r as Record<string, unknown>;
+    const before = out.length;
+    sanitizeOne(o, out, today, fallbackDate);
+    if (out.length === before && dropped) dropped.push(droppedLabel(o));
+  }
+  return mergeDuplicateSchedules(mergeDuplicateExpenses(out));
+}
+
+/** 버려진 액션을 사용자에게 말할 때 쓰는 이름 (예: "산후조리원(일정)") */
+function droppedLabel(o: Record<string, unknown>): string {
+  const fields = Array.isArray(o.fields) ? (o.fields as { key?: unknown; value?: unknown }[]) : [];
+  const fromFields = fields.find((f) => f?.key === "title" || f?.key === "name")?.value;
+  const name = [o.title, o.name, fromFields, o.target, o.careName, o.habitTitle, o.hobbyName, o.brand].map((v) => str(v, 60).split(" · ")[0].slice(0, 24)).find(Boolean);
+  const spec = typeof o.entity === "string" ? entitySpec(o.entity) : undefined;
+  const kind = spec ? `${spec.label} ${INGEST_TYPE_LABEL[o.type as IngestType] ?? ""}`.trim() : (INGEST_TYPE_LABEL[o.type as IngestType] ?? "기록");
+  return name ? `${name}(${kind})` : kind;
+}
+
+function sanitizeOne(o: Record<string, unknown>, out: IngestAction[], today: ISODate, fallbackDate?: ISODate): void {
+  {
     switch (o.type) {
       case "ADD_EXPENSE": {
         const amount = num(o.amount) ?? num(o.value);
@@ -132,6 +163,7 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
         if (!amount || !title) break;
         out.push({
           type: "ADD_EXPENSE",
+          extras: parseExtras(o.extras),
           title,
           amount,
           category: EXPENSE_CATEGORIES.includes(o.category as ExpenseCategory) ? (o.category as ExpenseCategory) : guessCategory(title),
@@ -147,6 +179,7 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
         if (!brand && !item) break;
         out.push({
           type: "ADD_GIFTICON",
+          extras: parseExtras(o.extras),
           brand: brand || "기프티콘",
           item: item || "모바일 교환권",
           amount: num(o.amount),
@@ -218,7 +251,7 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
         if (spec.parent && !parent && o.type !== "UPDATE" && o.type !== "DELETE") break;
         if (o.type === "LOG") {
           if (!spec.log || !target) break;
-          const value = typeof o.value === "number" && Number.isFinite(o.value) ? o.value : undefined;
+          const value = toFloat(o.value);
           if (spec.log.value && value === undefined && o.undo !== true) break;
           out.push({ type: "LOG", entity: spec.key, target, date: isDate(o.date) && o.date <= addDays(today, 1) ? o.date : (fallbackDate ?? today), value, note: str(o.note ?? o.memo, 200) || undefined, undo: o.undo === true || undefined });
           break;
@@ -247,6 +280,17 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
         // 한 필드만 바꿀 때의 간단한 형식: field + newValue
         if (typeof o.field === "string" && o.newValue !== undefined && !(o.field in given)) given[o.field] = o.newValue === "null" ? null : o.newValue;
         const fields = coerceFields(spec, { ...flatFallback(spec, o, o.type === "CREATE"), ...given });
+        const extras = parseExtras(o.extras ?? given.extras);
+        // 추가 정보 라벨이 실제 칸 이름과 같으면(예: "자주 가는 곳") 그 칸으로 옮긴다
+        if (extras)
+          for (const [label, value] of Object.entries(extras)) {
+            const f = spec.fields.find((x) => sameLabel(x.label, label));
+            if (!f || value === null) continue;
+            const c = coerceValue(f, value);
+            if (c !== undefined && !(f.key in fields)) fields[f.key] = c;
+            delete extras[label];
+          }
+        if (extras && Object.keys(extras).length && !spec.singleton) fields.extras = extras;
         if (!Object.keys(fields).length) break;
         if (o.type === "CREATE") {
           if (spec.singleton && spec.key !== "child") break;
@@ -265,8 +309,10 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
         const cat = o.category ?? o.scheduleCategory;
         out.push({
           type: "ADD_SCHEDULE",
+          extras: parseExtras(o.extras),
           title,
           date: o.date,
+          endDate: isDate(o.endDate) && o.endDate > o.date ? o.endDate : undefined,
           time: /^\d{2}:\d{2}$/.test(time) ? time : undefined,
           category: FAMILY_CATEGORIES.includes(cat as FamilyEventCategory) ? (cat as FamilyEventCategory) : guessScheduleCategory(title),
           location: str(o.location, 40) || undefined,
@@ -275,13 +321,30 @@ export function sanitizeActions(raw: unknown, today: ISODate, fallbackDate?: ISO
       }
     }
   }
-  return mergeDuplicateExpenses(out);
 }
 
 /**
  * 모델이 같은 지출을 전용(ADD_EXPENSE)과 범용(CREATE expenses)으로 두 번 만드는 경우가 있다
  * (메모를 넣으려고 범용을 하나 더 쓰는 식). 금액 · 날짜가 같으면 하나로 합치고 메모는 살린다.
  */
+/** 같은 일정을 ADD_SCHEDULE과 CREATE familyEvents로 두 번 만든 경우 → 범용 쪽(필드가 더 많음)만 남기고 빠진 기간 · 장소를 채운다 */
+function mergeDuplicateSchedules(list: IngestAction[]): IngestAction[] {
+  const norm = (t: unknown) => String(t ?? "").replace(/\s/g, "");
+  const drop = new Set<IngestAction>();
+  for (const a of list) {
+    if (a.type !== "ADD_SCHEDULE") continue;
+    const twin = list.find(
+      (x) => x.type === "CREATE" && x.entity === "familyEvents" && !!norm(x.fields.title) && (norm(x.fields.title).includes(norm(a.title)) || norm(a.title).includes(norm(x.fields.title))),
+    ) as Extract<IngestAction, { type: "CREATE" }> | undefined;
+    if (!twin) continue;
+    if (!twin.fields.endDate && a.endDate) twin.fields.endDate = a.endDate;
+    if (!twin.fields.location && a.location) twin.fields.location = a.location;
+    if (a.extras) twin.fields.extras = { ...a.extras, ...((twin.fields.extras as Record<string, string | null>) ?? {}) };
+    drop.add(a);
+  }
+  return drop.size ? list.filter((x) => !drop.has(x)) : list;
+}
+
 function mergeDuplicateExpenses(list: IngestAction[]): IngestAction[] {
   const drop = new Set<IngestAction>();
   for (const c of list) {
@@ -328,7 +391,7 @@ function guessScheduleCategory(text: string): FamilyEventCategory {
   if (/생일|생신/.test(text)) return "birthday";
   if (/기념일|결혼기념/.test(text)) return "anniversary";
   if (/결혼식|돌잔치|장례|부고|조문|웨딩|칠순|환갑/.test(text)) return "occasion";
-  if (/병원|진료|검진|치과|산부인과|소아과|예방접종|접종|초음파/.test(text)) return "hospital";
+  if (/병원|진료|검진|치과|산부인과|소아과|예방접종|접종|초음파|조리원|입원|수술/.test(text)) return "hospital";
   return "gathering";
 }
 
@@ -509,19 +572,22 @@ function parseRaffle(text: string, today: ISODate): IngestAction | undefined {
 }
 
 function parseSchedule(text: string, today: ISODate): IngestAction | undefined {
-  if (!/약속|예약|모임|생일|생신|결혼식|돌잔치|병원|진료|검진|접종|회식|만나|저녁|점심|기념일|장례|가족|방문/.test(text)) return undefined;
+  if (!/약속|예약|모임|생일|생신|결혼식|돌잔치|병원|진료|검진|접종|회식|만나|저녁|점심|기념일|장례|가족|방문|조리원|입원/.test(text)) return undefined;
   const date = findDates(text, today).find((d) => d.date >= today)?.date;
   if (!date) return undefined;
   const time = findTime(text);
-  const title = cleanLine(text)
+  // 제목은 첫 문장에서만 (뒤 문장은 연락처 · 잔금 같은 덧붙임 정보)
+  const title = cleanLine(text.split(/[.!?\n]\s|이고\s|인데\s/)[0])
     .replace(/(20\d{2})\s*[.\-/년]\s*\d{1,2}\s*[.\-/월]\s*\d{1,2}\s*일?|\d{1,2}\s*월\s*\d{1,2}\s*일|\d{1,2}\/\d{1,2}/g, "")
     .replace(/(다음\s*주|담주|이번\s*주)?\s*[월화수목금토일]요일|오늘|내일|모레/g, "")
     .replace(/(오전|오후|아침|점심|저녁|밤|새벽)?\s*\d{1,2}\s*시\s*(반|\d{1,2}\s*분)?|\d{1,2}:\d{2}/g, "")
-    .replace(/에\s|일정|추가해줘|추가|잡혔어|있어|등록|해줘|이야|예정/g, " ")
+    .replace(/\d+\s*박\s*\d+\s*일|\d+\s*주(일)?\s*(기간|동안|간)?(으로)?|\d+\s*일\s*(간|동안)/g, " ")
+    .replace(/부터|까지|에\s|일정|추가해줘|추가|잡혔어|있어|등록|해줘|이야|예정|예약했어|예약함|예약|했어/g, " ")
     .replace(/\s+/g, " ")
     .trim()
     .slice(0, 40);
-  return { type: "ADD_SCHEDULE", title: title || "새 일정", date, time, category: guessScheduleCategory(text) };
+  const days = durationDays(text);
+  return { type: "ADD_SCHEDULE", title: title || "새 일정", date, endDate: days ? addDays(date, days - 1) : undefined, time, category: guessScheduleCategory(text) };
 }
 
 /** 승인 문자 안에는 잘 안 나오는 구어체 — 이런 줄은 문자와 분리해서 따로 해석한다 */
@@ -583,4 +649,77 @@ function parseSentence(text: string, today: ISODate, ctx: IngestContext): Ingest
     out.push({ type: "ADD_EXPENSE", title: title || "지출", amount, category: guessCategory(text), date, cardName: card });
   }
   return out;
+}
+
+/** 말 속 기간 → 일수: "3박 4일" → 4, "2주(일)" → 14, "10일간 · 10일 동안" → 10. "2주 전 · 2주년 · 2주마다"는 기간이 아님 */
+export function durationDays(text: string): number | undefined {
+  const nights = text.match(/(\d+)\s*박\s*(\d+)\s*일/);
+  const weeks = text.match(/(\d+)\s*주(?:일)?(?!년|기(?!간)|차)(?!\s*(?:전|후|뒤|마다|에\s*\d|에\s*한|연속))/);
+  const days = text.match(/(\d+)\s*일\s*(?:간|동안)/);
+  const n = nights ? Number(nights[2]) : weeks ? Number(weeks[1]) * 7 : days ? Number(days[1]) : undefined;
+  return n && n > 1 && n <= 180 ? n : undefined;
+}
+
+/**
+ * AI가 일정 액션에서 날짜 · 기간을 빠뜨렸을 때 사용자 문장으로 채운다 (sanitizeActions 전에, 날 것 그대로의 액션에).
+ * 예: "1월 20일부터 산후조리원 2주" → date 1/20, endDate 2/2. 일정 액션이 하나일 때만 기간을 붙인다.
+ */
+export function repairScheduleDates(raw: unknown[], message: string, today: ISODate): unknown[] {
+  const start = findDates(message, today).sort((a, b) => a.index - b.index)[0]?.date;
+  const days = durationDays(message);
+  type Raw = Record<string, unknown>;
+  const isSchedule = (o: Raw) => o.type === "ADD_SCHEDULE" || (o.type === "CREATE" && o.entity === "familyEvents");
+  const titleOf = (o: Raw) => String(o.title ?? (Array.isArray(o.fields) ? (o.fields as Raw[]).find((f) => f?.key === "title")?.value : "") ?? "").replace(/\s/g, "");
+  const titles = raw.filter((o) => o && typeof o === "object" && isSchedule(o as Raw)).map((o) => titleOf(o as Raw));
+  // 같은 일정을 두 번(전용 + 범용) 낸 경우도 하나로 친다
+  const single = titles.length > 0 && titles.every((t) => t.includes(titles[0]) || titles[0].includes(t));
+  const end = (date: ISODate) => (single && days ? addDays(date, days - 1) : undefined);
+  return raw.map((v) => {
+    const o = v as Raw;
+    if (!o || typeof o !== "object") return v;
+    if (o.type === "ADD_SCHEDULE" || (o.type === "CREATE" && o.entity === "familyEvents" && !Array.isArray(o.fields))) {
+      // 문장에 날짜도 기간도 없으면 지어내지 않는다 (모델이 덧붙인 빈 일정을 오늘 일정으로 만들지 않게)
+      const date = isDate(o.date) ? o.date : (start ?? (days ? today : undefined));
+      if (!date) return v;
+      return { ...o, date, endDate: isDate(o.endDate) ? o.endDate : end(date) };
+    }
+    if (o.type === "CREATE" && o.entity === "familyEvents" && Array.isArray(o.fields)) {
+      const fields = (o.fields as Raw[]).filter((f) => f && typeof f === "object");
+      const get = (k: string) => fields.find((f) => f.key === k)?.value;
+      const date = isDate(get("date")) ? (get("date") as ISODate) : (start ?? (days ? today : undefined));
+      if (!date) return v;
+      const next = fields.filter((f) => f.key !== "date");
+      next.push({ key: "date", value: date });
+      const e = isDate(get("endDate")) ? undefined : end(date);
+      if (e) next.push({ key: "endDate", value: e });
+      return { ...o, fields: next };
+    }
+    return v;
+  });
+}
+
+/** 문장 속 금액 전부: "120만원" · "3만 5천원" · "9천원" · "48,000원" */
+export function findAmounts(text: string): number[] {
+  const out: number[] = [];
+  for (const m of text.matchAll(/(\d+(?:\.\d+)?)\s*만\s*(?:(\d+)\s*천)?\s*원?|(\d+)\s*천\s*원|(\d{1,3}(?:,\d{3})+|\d{3,})\s*원/g)) {
+    if (m[1]) out.push(Math.round(Number(m[1]) * 10_000 + (m[2] ? Number(m[2]) * 1000 : 0)));
+    else if (m[3]) out.push(Number(m[3]) * 1000);
+    else if (m[4]) out.push(Number(m[4].replace(/,/g, "")));
+  }
+  return out.filter((n) => n > 0);
+}
+
+/**
+ * 모델이 금액 자릿수를 망가뜨리는 경우가 있다(예: 120만원 → 12조). 문장에 금액이 하나뿐이고
+ * 지출이 하나인데 값이 다르면 문장 금액으로 바로잡는다. 그 밖엔 10억 넘는 지출만 문장 금액으로.
+ */
+export function fixExpenseAmounts(actions: IngestAction[], message: string): IngestAction[] {
+  const amounts = [...new Set(findAmounts(message))];
+  const expenses = actions.filter((a): a is Extract<IngestAction, { type: "ADD_EXPENSE" }> => a.type === "ADD_EXPENSE");
+  for (const a of expenses) {
+    if (amounts.includes(a.amount)) continue;
+    if (amounts.length === 1 && expenses.length === 1) a.amount = amounts[0];
+    else if (a.amount > 1_000_000_000 && amounts.length === 1) a.amount = amounts[0];
+  }
+  return actions;
 }

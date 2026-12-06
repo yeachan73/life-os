@@ -237,9 +237,12 @@ export function GuideSheet({
                   <b className="font-semibold text-ink">한 번에 여러 개</b> 말해도 돼요. &ldquo;점심 9천원 쓰고 비타민 먹었어&rdquo;는 두 건으로 나눠 기록해요.
                 </>,
                 <>
-                  기록 · 수정은 바로 반영되고, 대화에 <b className="font-semibold text-ink">[되돌리기]</b>가 남아요. 삭제는 항상 확인 카드를 먼저 보여줘요.
+                  AI가 정리한 내용을 카드로 먼저 보여주고 &ldquo;이렇게 반영할까요?&rdquo;라고 물어요. 카드에서 고친 뒤 <b className="font-semibold text-ink">[반영하기]</b>를 누르면 저장돼요.
                 </>,
-                "먼저 확인하고 반영하고 싶다면 설정 › AI 브리핑 › 'AI 비서 기록 바로 반영'을 끄세요.",
+                "확인 없이 바로 저장하고 싶다면 설정 › AI 브리핑 › 'AI 비서 기록 바로 반영'을 켜세요. 반영 뒤에도 [되돌리기]가 남아요.",
+                <>
+                  담당 원장 · 보증 기간 · 퇴소일처럼 <b className="font-semibold text-ink">정해진 칸이 없는 정보</b>도 버리지 않고 쌓아둬요. 카드에는 핵심만 보이고, <b className="font-semibold text-ink">[자세히]</b>를 누르면 전부 볼 수 있어요.
+                </>,
                 "날짜를 말하지 않으면 오늘로 기록해요. '어제', '지난 토요일'처럼 말하면 그 날짜로 들어가요.",
               ]}
             />

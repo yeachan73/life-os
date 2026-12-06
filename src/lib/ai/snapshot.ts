@@ -6,7 +6,8 @@
  * - 규칙 기반 답변(키 없음)과 Gemini 프롬프트가 같은 스냅샷을 쓰므로 두 모드의 사실관계가 같다.
  */
 import type { AppData, CardPromoStatus, ISODate } from "@/types";
-import { careInfo, budgetStatus, expenseByCategory, habitRate, habitWeekCount, habitWeekStreak, habitWeeks, hobbyLastActivity, lastDate, monthExpenses, monthlyFixedTotal, renewalInfo, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
+import { extraLabels } from "@/lib/extras";
+import { careInfo, budgetStatus, eventEnd, expenseByCategory, habitRate, habitWeekCount, habitWeekStreak, habitWeeks, hobbyLastActivity, lastDate, monthExpenses, monthlyFixedTotal, renewalInfo, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
 import { agendaWithin, cashflowForecast, detectConflicts, idleActivities } from "@/lib/cross-domain";
 import { ageLabel, buildMilestones, currentStage, pregnancyWeek, STAGE_META } from "@/lib/family";
 import { cardPromoInfo } from "@/lib/benefits";
@@ -57,6 +58,8 @@ export interface SnapHobby {
 export interface Snapshot {
   today: ISODate;
   weekday: string;
+  /** 지금까지 쓴 추가 정보(extras) 라벨 — 같은 의미면 새 라벨 대신 이걸 다시 쓰게 */
+  extraLabels?: string[];
   budget: { monthlyBudget: number; spent: number; ratio: number; monthProgress: number; projected: number; daysLeft: number; topCategories: { label: string; amount: number }[] };
   fixed: { monthlyTotal: number; renewals: { name: string; date: ISODate; days: number; amount: number; kind: "contract" | "yearly" }[] };
   cashflow: { month: string; total: number; heavy: boolean; items: { title: string; amount: number; date: ISODate; source: string }[] }[];
@@ -70,7 +73,7 @@ export interface Snapshot {
   family: {
     child?: { stage: string; ageLabel: string; dueDate: ISODate; birthDate?: ISODate; pregnancyWeek?: number; daysToDue?: number };
     milestones: { key: string; title: string; kind: string; date: ISODate; deadline?: ISODate; status: string; scheduled: boolean; time?: string }[];
-    events: { title: string; category: string; date: ISODate; time?: string; days: number; pendingChecklist: number }[];
+    events: { title: string; category: string; date: ISODate; endDate?: ISODate; time?: string; days: number; pendingChecklist: number }[];
   };
   growth: { habits: SnapHabit[]; hobbies: SnapHobby[]; idle: { name: string; kind: "habit" | "hobby"; idleDays: number }[] };
   /** AI 비서 전용: 종류별 지금 있는 항목의 한 줄 설명 (추가 · 수정 · 삭제 · 기록 대상 지정용, lib/ai/generic-actions) */
@@ -124,6 +127,7 @@ export function buildSnapshot(data: AppData, today: ISODate): Snapshot {
     weekday: weekday(today),
     budget: { monthlyBudget: b.budget, spent: b.spent, ratio: b.ratio, monthProgress: b.monthProgress, projected: b.projected, daysLeft: b.daysLeft, topCategories: top },
     fixed: { monthlyTotal: monthlyFixedTotal(data.fixedCosts), renewals },
+    extraLabels: extraLabels([data.careItems, data.healthMetrics, data.routines, data.expenses, data.assets, data.fixedCosts, data.rewards, data.wishlist, data.cardPromos, data.gifticons, data.raffles, data.trips, data.familyEvents, data.habits, data.hobbies]),
     cashflow: cashflowForecast(data, today, 3).map((m) => ({
       month: m.month,
       total: m.total,
@@ -173,6 +177,7 @@ export function buildSnapshot(data: AppData, today: ISODate): Snapshot {
           title: ev.title,
           category: FAMILY_CATEGORY_LABEL[ev.category],
           date,
+          endDate: eventEnd(ev, date) !== date ? eventEnd(ev, date) : undefined,
           time: ev.time,
           days: diffDays(today, date),
           pendingChecklist: ev.checklist.filter((c) => !c.done).length,

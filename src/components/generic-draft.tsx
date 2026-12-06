@@ -10,6 +10,7 @@ import { entitySpec, getPath, type FieldSpec } from "@/lib/ai/entities";
 import { BATCH, NONE, parentOptions, targetOptions, type GenericAction } from "@/lib/ai/generic-actions";
 import { useLife } from "@/lib/store";
 import type { Draft } from "@/components/action-drafts";
+import { ExtrasEditor } from "@/components/item-details";
 
 function FieldEditor({ f, id, value, onValue }: { f: FieldSpec; id: string; value: unknown; onValue: (v: unknown) => void }) {
   switch (f.type) {
@@ -169,6 +170,18 @@ export function GenericDraftBody({ draft, action: a, onChange }: { draft: Draft;
             );
           })}
         </div>
+      ) : null}
+      {a.type === "CREATE" || a.type === "UPDATE" ? (
+        <ExtrasEditor
+          idPrefix={id("extras")}
+          value={a.fields.extras as Record<string, string | null> | undefined}
+          onChange={(v) => {
+            const fields = { ...a.fields };
+            if (v) fields.extras = v;
+            else delete fields.extras;
+            set({ ...a, fields });
+          }}
+        />
       ) : null}
     </>
   );

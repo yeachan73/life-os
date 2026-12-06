@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import {
   BookOpen,
   CalendarClock,
@@ -96,6 +97,7 @@ function HabitRow({ habit, onEdit }: { habit: Habit; onEdit: () => void }) {
           <p className="text-[17px] font-bold text-ink tabular-nums">{Math.round(rate * 100)}%</p>
           <p className="text-[11px] text-ink-3">4주 달성률</p>
         </div>
+        <DetailButton entity="habits" item={habit} />
         <Button variant="ghost" size="icon" aria-label={`${habit.title} 수정`} className="-mr-2 text-ink-3" onClick={onEdit}>
           <Pencil strokeWidth={1.75} className="size-4" />
         </Button>
@@ -184,6 +186,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
               {last ? (idle === 0 ? "오늘 기록" : `마지막 기록 ${idle}일 전`) : "아직 기록이 없어요"}
             </p>
           </div>
+          <DetailButton entity="hobbies" item={hobby} />
           <Button variant="ghost" size="icon" aria-label={`${hobby.name} 수정`} className="-mt-1 -mr-2 text-ink-3" onClick={() => onEdit({ type: "hobby", item: hobby })}>
             <Pencil strokeWidth={1.75} className="size-4" />
           </Button>

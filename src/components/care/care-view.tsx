@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { DetailButton } from "@/components/item-details";
 import { ChevronDown, Link2, MessageCircle, Pencil, Phone, Plus, Repeat } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -97,6 +98,7 @@ function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
             {CARE_CATEGORY_LABEL[item.category]} · 마지막 {formatMD(item.lastDoneAt)}
           </p>
         </div>
+        <DetailButton entity="careItems" item={item} className="-mt-1" />
         <Button variant="ghost" size="icon" aria-label={`${item.name} 수정`} onClick={onEdit} className="-mt-2 -mr-2 text-ink-3">
           <Pencil strokeWidth={1.75} className="size-[18px]" />
         </Button>

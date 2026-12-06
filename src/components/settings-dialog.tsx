@@ -59,13 +59,13 @@ function ModelSettings() {
       <label htmlFor="ai-auto-apply" className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line pt-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium text-ink-2">AI 비서 기록 바로 반영</span>
-          <span className="block text-[12px] leading-relaxed text-ink-3">말한 내용을 확인 카드 없이 바로 저장해요. 삭제는 항상 확인하고, 대화창 · 알림에서 되돌릴 수 있어요.</span>
+          <span className="block text-[12px] leading-relaxed text-ink-3">켜면 확인 없이 바로 저장해요. 끄면(기본) ‘이렇게 반영할까요?’ 카드로 먼저 보여드려요. 삭제는 항상 확인해요.</span>
         </span>
         <Switch
           id="ai-auto-apply"
           checked={settings.autoApply}
           onCheckedChange={(v) => {
-            setAiSettings({ autoApply: v });
+            setAiSettings({ autoApply: v, autoApplyChosen: true });
             toast.success(v ? "AI 비서 기록을 바로 반영해요" : "AI 비서 기록을 확인한 뒤 반영해요");
           }}
         />

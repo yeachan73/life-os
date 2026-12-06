@@ -58,6 +58,7 @@ export function FamilyEventForm({
   const [title, setTitle] = useState(initial?.title ?? "");
   const [category, setCategory] = useState<FamilyEventCategory>(initial?.category ?? defaultCategory);
   const [date, setDate] = useState(initial?.date ?? today);
+  const [endDate, setEndDate] = useState(initial?.endDate ?? "");
   const [time, setTime] = useState(initial?.time ?? "");
   const [location, setLocation] = useState(initial?.location ?? "");
   const [memo, setMemo] = useState(initial?.memo ?? "");
@@ -68,7 +69,8 @@ export function FamilyEventForm({
   const [careId, setCareId] = useState<string>(initial?.careId ?? "none");
   const [checklist, setChecklist] = useState<ChecklistItem[]>(initial?.checklist ?? []);
   const [draft, setDraft] = useState("");
-  const canSave = title.trim().length > 0 && !!date;
+  const endInvalid = !!endDate && !!date && endDate < date;
+  const canSave = title.trim().length > 0 && !!date && !endInvalid;
   const careOptions = [{ value: "none", label: "연결 안 함" }, ...data.careItems.map((c) => ({ value: c.id, label: c.name }))];
 
   const addItem = (text: string) => {
@@ -88,6 +90,7 @@ export function FamilyEventForm({
           title: title.trim(),
           category,
           date,
+          endDate: !repeatYearly && endDate && endDate > date ? endDate : undefined,
           time: time || undefined,
           location: location.trim() || undefined,
           memo: memo.trim() || undefined,
@@ -119,13 +122,18 @@ export function FamilyEventForm({
         </Field>
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={repeatYearly ? "날짜 (처음 그날)" : "날짜"} htmlFor="fe-date">
+        <Field label={repeatYearly ? "날짜 (처음 그날)" : endDate ? "시작일" : "날짜"} htmlFor="fe-date">
           <Input id="fe-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
         <Field label="시간" htmlFor="fe-time">
           <Input id="fe-time" type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
+      {!repeatYearly ? (
+        <Field label="종료일 (며칠 이어지는 일정만)" htmlFor="fe-end" hint={endInvalid ? "종료일이 시작일보다 앞서요" : "예: 산후조리원 · 입원처럼 기간이 있을 때"}>
+          <Input id="fe-end" type="date" min={date} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+        </Field>
+      ) : null}
       <Field label="장소" htmlFor="fe-loc">
         <Input id="fe-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="선택" />
       </Field>

@@ -10,13 +10,15 @@ import { DEFAULT_MODELS, modelsFor, type ModelPurpose } from "@/lib/ai/models";
 export interface AiSettings {
   fastModel: string;
   deepModel: string;
-  /** AI 비서가 만든 기록을 확인 없이 바로 반영 (삭제는 항상 확인). 알림 · 대화에서 되돌릴 수 있다 */
+  /** AI 비서가 만든 기록을 확인 없이 바로 반영 (삭제는 항상 확인). 기본은 꺼짐 — 카드로 "이렇게 반영할까요?" 확인 */
   autoApply: boolean;
+  /** 사용자가 스위치로 직접 고른 값인지 (예전 버전이 저장해둔 기본값 true와 구분) */
+  autoApplyChosen?: boolean;
 }
 
 const KEY = "life-os:ai-settings:v1";
 const EVENT = "life-os:ai-settings";
-const DEFAULTS: AiSettings = { fastModel: DEFAULT_MODELS.fast, deepModel: DEFAULT_MODELS.deep, autoApply: true };
+const DEFAULTS: AiSettings = { fastModel: DEFAULT_MODELS.fast, deepModel: DEFAULT_MODELS.deep, autoApply: false };
 
 let cache: { raw: string | null; value: AiSettings } | null = null;
 
@@ -39,7 +41,8 @@ export function getAiSettings(): AiSettings {
     value = {
       fastModel: valid(o.fastModel, "fast") ? o.fastModel : DEFAULTS.fastModel,
       deepModel: valid(o.deepModel, "deep") ? o.deepModel : DEFAULTS.deepModel,
-      autoApply: typeof o.autoApply === "boolean" ? o.autoApply : DEFAULTS.autoApply,
+      autoApply: o.autoApplyChosen === true && typeof o.autoApply === "boolean" ? o.autoApply : DEFAULTS.autoApply,
+      autoApplyChosen: o.autoApplyChosen === true || undefined,
     };
   } catch {
     value = DEFAULTS;
