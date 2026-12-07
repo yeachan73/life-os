@@ -79,7 +79,7 @@ export async function POST(request: Request) {
         },
       ],
       temperature: 0.5,
-      timeoutMs: model.includes("pro") ? 40_000 : 20_000,
+      timeoutMs: model.includes("pro") || model.startsWith("gemini-4") ? 40_000 : 20_000,
       schema: {
         type: "OBJECT",
         properties: {

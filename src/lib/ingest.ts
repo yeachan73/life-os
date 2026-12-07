@@ -342,6 +342,17 @@ function mergeDuplicateSchedules(list: IngestAction[]): IngestAction[] {
     if (a.extras) twin.fields.extras = { ...a.extras, ...((twin.fields.extras as Record<string, string | null>) ?? {}) };
     drop.add(a);
   }
+  // 같은 기프티콘을 전용(ADD_GIFTICON) · 범용(CREATE gifticons)으로 두 번 낸 경우: 전용 하나만 남긴다
+  for (const c of list) {
+    if (c.type !== "CREATE" || c.entity !== "gifticons") continue;
+    const twin = list.find((x) => x.type === "ADD_GIFTICON" && !drop.has(x) && norm(x.item) === norm(c.fields.item) && norm(x.brand) === norm(c.fields.brand)) as
+      | Extract<IngestAction, { type: "ADD_GIFTICON" }>
+      | undefined;
+    if (!twin) continue;
+    // 둘 중 이른 유효기간을 쓴다 (빠뜨려서 기본값 오늘+30일이 들어간 쪽보다 정확하다)
+    if (typeof c.fields.expiresAt === "string" && twin.expiresAt > c.fields.expiresAt) twin.expiresAt = c.fields.expiresAt;
+    drop.add(c);
+  }
   return drop.size ? list.filter((x) => !drop.has(x)) : list;
 }
 
@@ -677,7 +688,12 @@ export function repairScheduleDates(raw: unknown[], message: string, today: ISOD
   return raw.map((v) => {
     const o = v as Raw;
     if (!o || typeof o !== "object") return v;
-    if (o.type === "ADD_SCHEDULE" || (o.type === "CREATE" && o.entity === "familyEvents" && !Array.isArray(o.fields))) {
+    // 기프티콘 유효기간을 빠뜨리면(→ 오늘+30일로 채워짐) 날짜 칸이나 문장 속 날짜로
+    if (o.type === "ADD_GIFTICON" && !isDate(o.expiresAt)) {
+      const exp = isDate(o.date) ? o.date : start;
+      return exp ? { ...o, expiresAt: exp } : v;
+    }
+    if (o.type === "ADD_SCHEDULE" ||(o.type === "CREATE" && o.entity === "familyEvents" && !Array.isArray(o.fields))) {
       // 문장에 날짜도 기간도 없으면 지어내지 않는다 (모델이 덧붙인 빈 일정을 오늘 일정으로 만들지 않게)
       const date = isDate(o.date) ? o.date : (start ?? (days ? today : undefined));
       if (!date) return v;
@@ -720,6 +736,11 @@ export function fixExpenseAmounts(actions: IngestAction[], message: string): Ing
     if (amounts.includes(a.amount)) continue;
     if (amounts.length === 1 && expenses.length === 1) a.amount = amounts[0];
     else if (a.amount > 1_000_000_000 && amounts.length === 1) a.amount = amounts[0];
+    else {
+      // 0이 몇 개 더 붙은 값(45,000 → 45,000,000)이면 문장 속 그 금액으로
+      const base = amounts.find((n) => [10, 100, 1000, 10_000, 100_000, 1_000_000].includes(a.amount / n));
+      if (base) a.amount = base;
+    }
   }
   return actions;
 }

@@ -29,6 +29,8 @@ interface Message {
   /** 이미 반영한 묶음들 (바로 반영 · 직접 반영) — 대화에서 되돌릴 수 있다 */
   applied?: { lines: string[]; undo: () => void; undone?: boolean }[];
   source?: ChatResponse["source"];
+  /** 답변을 받아 쓰는 중 (카드는 아직) */
+  streaming?: boolean;
 }
 
 type Status = { configured: boolean | null; lastError?: boolean; model?: string };
@@ -149,6 +151,29 @@ const THINKING_STEPS: [number, string][] = [
   [14000, "조금 오래 걸리네요. 거의 다 됐어요"],
 ];
 
+/** NDJSON 응답 읽기: {t:"delta", text}는 onText로, {t:"done", ...}을 돌려준다 */
+async function readChatStream(body: ReadableStream<Uint8Array>, onText: (text: string) => void): Promise<ChatResponse> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (value) buf += decoder.decode(value, { stream: !done });
+    // 끝났으면 줄바꿈 없는 마지막 줄까지 처리
+    const lines = buf.split("\n");
+    buf = done ? "" : (lines.pop() ?? "");
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) continue;
+      const ev = JSON.parse(line) as { t: string; text?: string; error?: string } & ChatResponse;
+      if (ev.t === "delta") onText(ev.text ?? "");
+      else if (ev.t === "done") return ev;
+      else if (ev.t === "error") throw new Error(ev.error ?? "답변을 받지 못했어요");
+    }
+    if (done) throw new Error("답변이 중간에 끊겼어요");
+  }
+}
+
 function ThinkingBubble() {
   const [step, setStep] = useState(0);
   useEffect(() => {
@@ -193,7 +218,18 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
       </span>
       <div className="min-w-0 flex-1">
         <div className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-ink tabular-nums">{msg.text}</div>
-        <ProposalBlock msg={msg} onUpdate={onUpdate} />
+        {msg.streaming ? (
+          <p className="mt-2 flex items-center gap-2 px-1 text-[13px] text-ink-3" role="status">
+            <span className="flex gap-1" aria-hidden>
+              {[0, 1, 2].map((i) => (
+                <span key={i} className="size-1 animate-pulse rounded-full bg-ink-3" style={{ animationDelay: `${i * 180}ms` }} />
+              ))}
+            </span>
+            반영할 내용을 카드로 정리하고 있어요
+          </p>
+        ) : (
+          <ProposalBlock msg={msg} onUpdate={onUpdate} />
+        )}
       </div>
     </li>
   );
@@ -244,10 +280,13 @@ export function AssistantSheet({
     };
   }, [open, status.configured]);
 
+  /** 답변이 흘러 들어오는 동안 줄이 늘면 아래로 따라간다 */
+  const streamingLines = Math.ceil((messages.find((m) => m.streaming)?.text.length ?? 0) / 40);
+
   useEffect(() => {
     const el = listRef.current;
     if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [messages.length, loading]);
+  }, [messages.length, loading, streamingLines]);
 
   const update = (m: Message) => setMessages((list) => list.map((x) => (x.id === m.id ? m : x)));
 
@@ -272,13 +311,29 @@ export function AssistantSheet({
           snapshot: { ...buildSnapshot(data, today), index: redactNamesDeep(buildEntityIndex(data, today), privacyNames(data)) },
           model: getAiSettings().fastModel,
           confirm: !getAiSettings().autoApply,
+          stream: true,
         }),
       });
-      const json = (await res.json()) as ChatResponse & { error?: string };
-      if (!res.ok) throw new Error(json.error ?? "답변을 받지 못했어요");
+      const replyId = nextId();
+      let json: ChatResponse & { error?: string };
+      if (res.ok && res.body && res.headers.get("content-type")?.includes("ndjson")) {
+        // 답변 문장은 쓰는 대로 보여주고, 카드는 마지막(done)에 붙인다
+        const show = (text: string) =>
+          setMessages((list) =>
+            list.some((x) => x.id === replyId)
+              ? list.map((x) => (x.id === replyId ? { ...x, text } : x))
+              : text
+                ? [...list, { id: replyId, role: "assistant", text, streaming: true }]
+                : list,
+          );
+        json = await readChatStream(res.body, show);
+      } else {
+        json = (await res.json()) as ChatResponse & { error?: string };
+        if (!res.ok) throw new Error(json.error ?? "답변을 받지 못했어요");
+      }
       setStatus({ configured: json.aiStatus !== "no-key", lastError: json.aiStatus === "gemini-error", model: json.model });
       const drafts = dropUnresolvedDuplicates(linkBatchParents(json.proposedActions.map((a) => toDraft(a, data, today))));
-      const reply: Message = { id: nextId(), role: "assistant", text: json.reply, source: json.source, drafts };
+      const reply: Message = { id: replyId, role: "assistant", text: json.reply, source: json.source, drafts };
       // 바로 반영: 문제없는 항목은 즉시 저장하고, 삭제 · 확인이 필요한 항목만 카드로 남긴다
       // 규칙 기반 예비 엔진(키 없음 · Gemini 실패)의 결과는 정확도가 낮아 항상 확인 후 반영한다
       if (getAiSettings().autoApply && json.source === "gemini" && drafts.length) {
@@ -293,11 +348,11 @@ export function AssistantSheet({
           if (r.count > 0) reply.applied = [{ lines: r.lines, undo: r.undo }];
         }
       }
-      setMessages((list) => [...list, reply]);
+      setMessages((list) => (list.some((x) => x.id === replyId) ? list.map((x) => (x.id === replyId ? reply : x)) : [...list, reply]));
     } catch (e) {
       const msg = e instanceof Error ? e.message : "답변을 받지 못했어요";
       toast.error(msg);
-      setMessages((list) => [...list, { id: nextId(), role: "assistant", text: `${msg}. 잠시 뒤 다시 시도해주세요.` }]);
+      setMessages((list) => [...list.filter((x) => !x.streaming), { id: nextId(), role: "assistant", text: `${msg}. 잠시 뒤 다시 시도해주세요.` }]);
     } finally {
       setLoading(false);
     }
@@ -416,7 +471,7 @@ export function AssistantSheet({
               {messages.map((m) => (
                 <Bubble key={m.id} msg={m} onUpdate={update} />
               ))}
-              {loading ? <ThinkingBubble /> : null}
+              {loading && !messages.some((m) => m.streaming) ? <ThinkingBubble /> : null}
             </ul>
           )}
         </div>

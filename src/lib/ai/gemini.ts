@@ -27,7 +27,7 @@ export async function rewriteWithGemini(items: BriefingItem[], todayLabel: strin
     contents: [{ role: "user", parts: [{ text: `오늘: ${todayLabel}\n\n${facts}` }] }],
     temperature: 0.6,
     // Pro 계열은 응답이 느려 여유를 둔다
-    timeoutMs: model.includes("pro") ? 25_000 : 12_000,
+    timeoutMs: model.includes("pro") || model.startsWith("gemini-4") ? 25_000 : 12_000,
     schema: {
       type: "OBJECT",
       properties: {

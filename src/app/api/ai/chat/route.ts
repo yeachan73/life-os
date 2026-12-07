@@ -5,6 +5,7 @@ import { modelLabel, resolveModel } from "@/lib/ai/models";
 import { coerceSnapshot } from "@/lib/ai/snapshot-guard";
 import { findDates, fixExpenseAmounts, repairScheduleDates, sanitizeActions, type IngestAction, type IngestType } from "@/lib/ingest";
 import { requireApiUser } from "@/lib/supabase/api-guard";
+import { partialReply } from "@/lib/ai/partial-reply";
 import { ENTITY_KEYS, entityCatalogText } from "@/lib/ai/entities";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
@@ -74,7 +75,7 @@ const SYSTEM_PROMPT = `너는 개인 대시보드 "Life OS"에 내장된 AI 비�
 - 여러 영역을 엮어서 답하면 좋아(예: 기프티콘 만료 + 주말 일정, 카드 실적 + 예정 지출). 모르는 건 모른다고 해.
 
 액션 규칙 (가장 중요):
-- 먼저 intents에 반영할 일을 하나씩 적어 (예: ["김밥 4,500원 지출", "오메가3 복용", "체중 71.8 기록"]). 그 다음 intents 하나하나마다 액션을 만들고, reply는 맨 마지막에 실제로 만든 액션만 요약해.
+- 먼저 intents에 반영할 일을 하나씩 적어 (예: ["김밥 4,500원 지출", "오메가3 복용", "체중 71.8 기록"]). 그 다음 reply에 intents를 요약하고, 마지막으로 intents 하나하나마다 액션을 빠짐없이 만들어. reply에 적은 일은 모두 액션이 있어야 해. 액션을 만들 수 없는 일(넣을 곳 · 날짜 · 금액을 모름)은 intents에 넣지 말고 unhandled에 적어.
 - 사용자가 한 일 · 산 것 · 먹은 것 · 갈 곳 · 받은 것 · 바꿀 것 · 지울 것 · 만들 것을 말하면 반영할 액션을 빠짐없이 만들어. 한 문장에 여러 가지가 있으면 각각 만들어 (모두 합쳐 최대 20개).
 - 순수한 질문에는 모든 배열을 비워. "루틴 만들어줘", "추천해서 넣어줘"처럼 만들어 달라는 요청이면 구체적인 creates를 제안해.
 - 영수증 · 승인 문자 · 기프티콘 · 예약 확인 화면 · 건강검진 결과지 사진을 받으면 보이는 내용 그대로 액션으로 바꿔. 보이지 않는 값은 지어내지 마.
@@ -240,18 +241,19 @@ export async function POST(request: Request) {
   }
 
   const model = resolveModel(body.model, "fast", envModel());
-  try {
+  const runGemini = async (onText?: (raw: string) => void): Promise<ChatResponse> => {
     const contents: GeminiContent[] = history.map((h) => ({ role: h.role === "user" ? "user" : "model", parts: [{ text: h.text }] }));
     const parts: GeminiPart[] = [{ text: message || "(이미지를 보냈어요. 내용을 읽고 필요한 실행을 제안해줘.)" }];
     if (image) parts.push({ inlineData: image });
     contents.push({ role: "user", parts });
     const ask = () => callGemini<RawOut>({
       model,
+      onText,
       system: `${SYSTEM_PROMPT}\n\n${confirm ? CONFIRM_MODE : APPLY_MODE}\n\n데이터 종류 (entity [이름 / 탭] (부모 · LOG 가능 여부): 필드키(라벨: 타입), * = 추가할 때 필수):\n${CATALOG}\n\n오늘: ${today} (${snapshot.weekday})\n데이터 스냅샷:\n${JSON.stringify(snapshot)}`,
       contents,
       temperature: 0.4,
       // 평소 1~7초. 혼잡하면 오래 기다리지 않고 다른 모델로 넘긴다(gemini-core)
-      timeoutMs: 15_000,
+      timeoutMs: model.startsWith("gemini-4") ? 30_000 : 15_000,
       schema: {
         type: "OBJECT",
         properties: {
@@ -261,8 +263,9 @@ export async function POST(request: Request) {
           ...GENERIC_SCHEMA,
           reply: { type: "STRING" },
         },
-        // 할 일 목록 → 액션 → 답변 순서로 쓰게 해서 빠뜨림을 줄이고, 답변이 실제 액션과 어긋나지 않게 한다
-        propertyOrdering: ["intents", "proposedActions", "creates", "updates", "deletes", "logs", "unhandled", "reply"],
+        // 할 일 목록 → 답변 → 액션 순서: 답변이 먼저 나와야 화면에 바로 흘려 보여줄 수 있다.
+        // 할 일 목록을 먼저 적게 해서 답변과 액션이 같은 목록을 따르게 하고, 못 만든 건 서버가 답변 끝에 덧붙인다
+        propertyOrdering: ["intents", "unhandled", "reply", "proposedActions", "creates", "updates", "deletes", "logs"],
         required: ["intents", "reply"],
       },
     });
@@ -293,15 +296,48 @@ export async function POST(request: Request) {
     // 확인 모드인데 "추가할게요"로 끝나면 질문을 붙인다 (삭제 · 수정도 카드 확인 후 반영)
     const question = confirm && actions.length && !/까요\?|나요\?|세요\?/.test(base) ? "\n이렇게 반영할까요?" : "";
     const reply = base + question + missedNote(dropped, out.unhandled);
-    return Response.json({
-      source: "gemini",
-      aiStatus: "gemini",
-      model: modelLabel(used),
-      reply,
-      proposedActions: actions,
-    } satisfies ChatResponse);
-  } catch (error) {
+    return { source: "gemini", aiStatus: "gemini", model: modelLabel(used), reply, proposedActions: actions };
+  };
+  const fallback = (error: unknown) => {
     console.warn("[chat] Gemini failed, using rule-based fallback:", error);
-    return Response.json(rule("gemini-error"));
+    return rule("gemini-error");
+  };
+
+  if (body.stream !== true) {
+    try {
+      return Response.json(await runGemini());
+    } catch (error) {
+      return Response.json(fallback(error));
+    }
   }
+
+  // 스트리밍(NDJSON): 답변 문장을 쓰는 대로 {t:"delta", text} → 마지막에 {t:"done", ...ChatResponse}
+  const enc = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const write = (o: object) => controller.enqueue(enc.encode(`${JSON.stringify(o)}\n`));
+      let last = "";
+      let final: ChatResponse | undefined;
+      try {
+        final = await runGemini((raw) => {
+          const text = partialReply(raw) ?? "";
+          if (text === last) return;
+          last = text;
+          write({ t: "delta", text });
+        });
+      } catch (error) {
+        try {
+          final = fallback(error);
+        } catch {
+          final = undefined;
+        }
+      }
+      write(final ? { t: "done", ...final } : { t: "error", error: "답변을 만들지 못했어요" });
+      controller.close();
+    },
+  });
+  return new Response(stream, {
+    headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no" },
+  });
 }
+

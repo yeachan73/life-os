@@ -18,11 +18,13 @@ export interface AiModelOption {
 
 export const FAST_MODELS: AiModelOption[] = [
   { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite", hint: "기본 · 빠르고 안정적" },
-  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", hint: "최신 · 더 정확 · 혼잡하면 Flash-Lite로 자동 전환" },
+  { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", hint: "더 정확 · 혼잡하면 Flash-Lite로 자동 전환" },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", hint: "4세대 · 가장 똑똑하지만 느림(몇 초)" },
 ];
 
 export const DEEP_MODELS: AiModelOption[] = [
   { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash", hint: "기본 · 혼잡하면 Flash-Lite로 자동 전환" },
+  { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen", hint: "4세대 · 더 깊게 분석" },
   { id: "gemini-3.1-pro-preview", label: "Gemini 3.1 Pro (미리보기)", hint: "고성능 · 유료 플랜 할당량 필요" },
 ];
 
