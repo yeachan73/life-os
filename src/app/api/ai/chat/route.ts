@@ -10,6 +10,8 @@ import { ENTITY_KEYS, entityCatalogText } from "@/lib/ai/entities";
 
 const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"];
 const MAX_IMAGE_B64 = 6_000_000;
+/** 한 번에 보낼 수 있는 이미지 수 (클라이언트 assistant-sheet도 같은 값) */
+const MAX_IMAGES = 10;
 const CHAT_TYPES: IngestType[] = [
   "ADD_EXPENSE",
   "ADD_GIFTICON",
@@ -181,7 +183,7 @@ export async function GET() {
 
 /**
  * POST /api/ai/chat
- * body: { message, image?, history?: {role:"user"|"assistant", text}[], snapshot, today, model?, confirm? }
+ * body: { message, images?: {mimeType,data}[] (최대 10장, 예전 image 하나도 받음), history?: {role:"user"|"assistant", text}[], snapshot, today, model?, confirm? }
  * → { source, aiStatus, model?, reply, proposedActions[] }
  * 데이터를 저장하지 않는다. proposedActions는 클라이언트 미리보기 카드 → 사용자가 [반영하기].
  */
@@ -197,12 +199,16 @@ export async function POST(request: Request) {
   const message = str(body.message, 4_000);
   // 확인 후 반영(기본)이면 답변을 "이렇게 반영할까요?" 말투로
   const confirm = body.confirm !== false;
-  const img = body.image as { mimeType?: unknown; data?: unknown } | undefined;
-  const image =
+  // images: 최대 MAX_IMAGES장 (예전 클라이언트의 image 하나도 받는다)
+  const rawImages = (Array.isArray(body.images) ? body.images : body.image ? [body.image] : []) as { mimeType?: unknown; data?: unknown }[];
+  if (rawImages.length > MAX_IMAGES) return Response.json({ error: `이미지는 한 번에 ${MAX_IMAGES}장까지 보낼 수 있어요` }, { status: 400 });
+  const images = rawImages.flatMap((img) =>
     img && typeof img.mimeType === "string" && IMAGE_TYPES.includes(img.mimeType) && typeof img.data === "string" && img.data.length <= MAX_IMAGE_B64
-      ? { mimeType: img.mimeType, data: img.data }
-      : undefined;
-  if (img && !image) return Response.json({ error: "지원하지 않는 이미지예요 (JPG · PNG · WEBP, 4MB 이하)" }, { status: 400 });
+      ? [{ mimeType: img.mimeType, data: img.data }]
+      : [],
+  );
+  if (images.length !== rawImages.length) return Response.json({ error: "지원하지 않는 이미지예요 (JPG · PNG · WEBP, 4MB 이하)" }, { status: 400 });
+  const image = images.length > 0;
   if (!message && !image) return Response.json({ error: "메시지를 입력해주세요" }, { status: 400 });
 
   const snapshot = coerceSnapshot(body.snapshot);
@@ -243,8 +249,10 @@ export async function POST(request: Request) {
   const model = resolveModel(body.model, "fast", envModel());
   const runGemini = async (onText?: (raw: string) => void): Promise<ChatResponse> => {
     const contents: GeminiContent[] = history.map((h) => ({ role: h.role === "user" ? "user" : "model", parts: [{ text: h.text }] }));
-    const parts: GeminiPart[] = [{ text: message || "(이미지를 보냈어요. 내용을 읽고 필요한 실행을 제안해줘.)" }];
-    if (image) parts.push({ inlineData: image });
+    const fallback =
+      images.length > 1 ? `(이미지 ${images.length}장을 보냈어요. 모두 읽고 필요한 실행을 제안해줘.)` : "(이미지를 보냈어요. 내용을 읽고 필요한 실행을 제안해줘.)";
+    const parts: GeminiPart[] = [{ text: message || fallback }];
+    for (const inlineData of images) parts.push({ inlineData });
     contents.push({ role: "user", parts });
     const ask = () => callGemini<RawOut>({
       model,

@@ -33,6 +33,7 @@ import { executeAction } from "@/lib/actions";
 import { useLife } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { Suggestion, SuggestionSource } from "@/types";
+import { keepParens } from "@/lib/text";
 
 const SOURCE_META: Record<SuggestionSource, { icon: LucideIcon; label: string }> = {
   conflict: { icon: AlertTriangle, label: "일정 충돌" },
@@ -127,8 +128,8 @@ function SuggestionCard({ s, primary = false }: { s: Suggestion; primary?: boole
           {src.label}
         </span>
       </div>
-      <h3 className="text-[17px] leading-snug font-bold text-ink tabular-nums">{s.title}</h3>
-      <p className="mt-1 text-[15px] leading-relaxed text-ink-2 tabular-nums">{s.body}</p>
+      <h3 className="text-[17px] leading-snug font-bold text-ink tabular-nums">{keepParens(s.title)}</h3>
+      <p className="mt-1 text-[15px] leading-relaxed text-ink-2 tabular-nums">{keepParens(s.body)}</p>
       <div className="mt-auto pt-4">
         <p className="mb-2 flex items-center gap-1.5 text-[13px] text-ink-3">
           <Zap strokeWidth={1.75} className="size-3.5 shrink-0" />
@@ -169,8 +170,8 @@ function ConflictCard({ s }: { s: Suggestion }) {
         </span>
         <div className="min-w-0">
           <p className={cn("text-[13px] font-semibold", high ? "text-bad" : "text-warn")}>일정 충돌 · {high ? "조정 필요" : "확인 필요"}</p>
-          <h3 className="mt-0.5 text-[16px] leading-snug font-bold text-ink tabular-nums">{s.title}</h3>
-          <p className="mt-1 text-[14px] leading-relaxed text-ink-2 tabular-nums">{s.body}</p>
+          <h3 className="mt-0.5 text-[16px] leading-snug font-bold text-ink tabular-nums">{keepParens(s.title)}</h3>
+          <p className="mt-1 text-[14px] leading-relaxed text-ink-2 tabular-nums">{keepParens(s.body)}</p>
         </div>
       </div>
       <div className="grid shrink-0 grid-cols-3 gap-2 md:flex md:flex-col md:gap-1.5">
@@ -202,8 +203,8 @@ function CompactRow({ s }: { s: Suggestion }) {
           <span className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", sev.dot)} aria-hidden />
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="text-[14px] leading-snug font-semibold text-ink tabular-nums">{s.title}</h3>
-          <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-ink-3 tabular-nums">{s.body}</p>
+          <h3 className="text-[14px] leading-snug font-semibold text-ink tabular-nums">{keepParens(s.title)}</h3>
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-ink-3 tabular-nums">{keepParens(s.body)}</p>
         </div>
       </div>
       <div className="mt-2 flex gap-1.5 pl-6">

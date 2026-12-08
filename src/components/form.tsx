@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn, formatNumber } from "@/lib/utils";
+import { keepParens } from "@/lib/text";
 
 export function Field({
   label,
@@ -21,10 +22,10 @@ export function Field({
   return (
     <div className={cn("space-y-1.5", className)}>
       <Label htmlFor={htmlFor} className="text-[13px] font-medium text-ink-2">
-        {label}
+        {keepParens(label)}
       </Label>
       {children}
-      {hint ? <p className="text-[13px] text-ink-3">{hint}</p> : null}
+      {hint ? <p className="text-[13px] text-ink-3">{keepParens(hint)}</p> : null}
     </div>
   );
 }

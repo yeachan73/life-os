@@ -25,7 +25,6 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icons/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
       { src: "/icons/maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
-      { src: "/icons/icon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" },
     ],
     // 안드로이드: 다른 앱의 "공유" 목록에 Life OS가 뜬다 → 사진 · 글이 AI 비서로 바로 간다 (public/sw.js가 받음)
     share_target: {

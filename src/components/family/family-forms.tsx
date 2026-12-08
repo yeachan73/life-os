@@ -291,7 +291,7 @@ function ChildForm({ onDone }: { onDone: () => void }) {
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
         <span>
           <span className="block text-[14px] font-medium text-ink">출생일로 전환</span>
-          <span className="block text-[12px] text-ink-3">출생 이후 일정(접종 · 검진 · 기념일)의 기준일이 바뀌어요</span>
+          <span className="block text-[12px] text-ink-3">출생 이후 <span className="whitespace-nowrap">일정(접종 · 검진 · 기념일)의</span> 기준일이 바뀌어요</span>
         </span>
         <Switch checked={born} onCheckedChange={setBorn} />
       </label>

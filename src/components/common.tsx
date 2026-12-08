@@ -4,6 +4,7 @@ import type { LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, clamp } from "@/lib/utils";
 import type { CareStatus } from "@/types";
+import { keepParens, keepParensNode } from "@/lib/text";
 
 /* ───────── Page ───────── */
 
@@ -24,7 +25,7 @@ export function PageHeader({
     <header className="flex items-start justify-between gap-3 pt-2 md:pt-0">
       <div className="min-w-0">
         <h1 className="text-[23px] leading-tight font-bold tracking-tight text-ink md:text-[24px]">{title}</h1>
-        {subtitle ? <p className="mt-1 text-[14px] text-ink-3">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 text-[14px] text-ink-3">{keepParensNode(subtitle)}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
     </header>
@@ -216,7 +217,7 @@ export function EmptyState({
         <Icon strokeWidth={1.75} className="size-6 text-ink-3" />
       </div>
       <p className="text-[14px] font-semibold text-ink">{title}</p>
-      {description ? <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-ink-3">{description}</p> : null}
+      {description ? <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-ink-3">{keepParens(description)}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );

@@ -43,6 +43,7 @@ import { useLife } from "@/lib/store";
 import { cn, formatWon, uid } from "@/lib/utils";
 import { CurationCard } from "@/components/assistant/curation-card";
 import type { FamilyEvent, FamilyEventCategory } from "@/types";
+import { keepParens } from "@/lib/text";
 
 /* ───────── 아이 생애주기 트래커 ───────── */
 
@@ -79,7 +80,7 @@ function MilestoneRow({ m, onSchedule }: { m: Milestone; onSchedule: () => void 
             </span>
           ) : null}
         </div>
-        <p className={cn("mt-0.5 text-[14px] leading-snug font-semibold text-ink", m.done && "line-through")}>{m.title}</p>
+        <p className={cn("mt-0.5 text-[14px] leading-snug font-semibold text-ink", m.done && "line-through")}>{keepParens(m.title)}</p>
         {m.detail || m.memo ? <p className="mt-0.5 text-[13px] text-ink-3">{[m.memo, m.detail].filter(Boolean).join(" · ")}</p> : null}
         {!m.done && m.deadline && m.status === "now" ? (
           <p className="mt-0.5 text-[12px] font-medium text-brand tabular-nums">{formatMD(m.deadline)}까지 · {diffDays(today, m.deadline)}일 남음</p>
@@ -311,7 +312,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
                   </Pill>
                 ) : null}
               </div>
-              <h3 className="mt-1.5 text-[16px] leading-snug font-bold text-ink">{ev.title}</h3>
+              <h3 className="mt-1.5 text-[16px] leading-snug font-bold text-ink">{keepParens(ev.title)}</h3>
             </div>
             <DetailButton entity="familyEvents" item={ev} className="-mt-1" />
             <Button variant="ghost" size="icon" aria-label={`${ev.title} 수정`} className="-mt-2 -mr-2 text-ink-3" onClick={onEdit}>
@@ -339,7 +340,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
           {ev.giftMemo || ev.amount ? (
             <p className="mt-1.5 flex items-start gap-1 text-[13px] text-ink-2 tabular-nums">
               <Gift strokeWidth={1.75} className="mt-0.5 size-3.5 shrink-0 text-ink-3" />
-              <span>{[ev.giftMemo, ev.amount ? `예산 ${formatWon(ev.amount)}` : ""].filter(Boolean).join(" · ")}</span>
+              <span>{keepParens([ev.giftMemo, ev.amount ? `예산 ${formatWon(ev.amount)}` : ""].filter(Boolean).join(" · "))}</span>
             </p>
           ) : null}
           {linked ? (

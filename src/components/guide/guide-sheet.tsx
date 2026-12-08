@@ -268,7 +268,7 @@ export function GuideSheet({
                 </div>
               ))}
             </div>
-            <p className="text-[12px] leading-relaxed text-ink-3">AI는 계정당 하루 150회까지 쓸 수 있어요. 가끔 세부 내용(카드 이름 등)을 놓치면 대화에서 &ldquo;카드는 현대카드야&rdquo;처럼 덧붙이면 고쳐요.</p>
+            <p className="text-[12px] leading-relaxed text-ink-3">AI는 계정당 하루 150회까지 쓸 수 있어요. 가끔 세부 <span className="whitespace-nowrap">내용(카드 이름 등)을</span> 놓치면 대화에서 &ldquo;카드는 현대카드야&rdquo;처럼 덧붙이면 고쳐요.</p>
           </Section>
 
           {/* 3. 탭별 기능 */}
@@ -366,7 +366,7 @@ export function GuideSheet({
                 ]}
               />
             </Box>
-            <p className="text-center text-[12px] text-ink-3">이 설명서는 설정이나 메뉴(모바일은 하단 [전체])에서 다시 열 수 있어요.</p>
+            <p className="text-center text-[12px] text-ink-3">이 설명서는 설정이나 <span className="whitespace-nowrap">메뉴(모바일은 하단 [전체])에서</span> 다시 열 수 있어요.</p>
           </Section>
         </div>
       </SheetContent>

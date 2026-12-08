@@ -7,6 +7,7 @@ import { Dialog as DialogPrimitive } from "radix-ui"
 import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 import { useKeyboardInset } from "@/lib/use-keyboard-inset"
+import { keepParensNode } from "@/lib/text"
 
 function Dialog({
   ...props
@@ -163,6 +164,7 @@ function DialogTitle({
 
 function DialogDescription({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
@@ -173,7 +175,9 @@ function DialogDescription({
         className
       )}
       {...props}
-    />
+    >
+      {keepParensNode(children)}
+    </DialogPrimitive.Description>
   )
 }
 

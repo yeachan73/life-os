@@ -18,12 +18,14 @@ import { downscaleImage } from "@/lib/image";
 import { useLife } from "@/lib/store";
 import { cn } from "@/lib/utils";
 import type { ChatResponse } from "@/app/api/ai/chat/route";
+import { keepParens } from "@/lib/text";
 
 interface Message {
   id: string;
   role: "user" | "assistant";
   text: string;
-  image?: string;
+  /** 보낸 이미지 미리보기 (data URL) */
+  images?: string[];
   drafts?: Draft[];
   /** 제안 카드 처리 결과 (남은 확인 카드 기준) */
   resolved?: "applied" | "dismissed";
@@ -35,6 +37,10 @@ interface Message {
 }
 
 type Status = { configured: boolean | null; lastError?: boolean; model?: string };
+
+/** 한 번에 보낼 이미지 수 · base64 합계 (Vercel 요청 본문 한도 4.5MB에서 스냅샷 몫을 남긴다) — /api/ai/chat과 같은 값 */
+const MAX_IMAGES = 10;
+const MAX_TOTAL_B64 = 3_600_000;
 
 let seq = 0;
 const nextId = () => `m${Date.now().toString(36)}${(seq++).toString(36)}`;
@@ -71,7 +77,7 @@ function AppliedSummary({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message
           <ul className={cn("mt-1.5 space-y-0.5 text-[13px] leading-relaxed text-ink-3 tabular-nums", batch.undone && "line-through")}>
             {batch.lines.map((l, j) => (
               <li key={j} className="truncate">
-                {l}
+                {keepParens(l)}
               </li>
             ))}
           </ul>
@@ -205,9 +211,18 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
     return (
       <li className="flex justify-end">
         <div className="max-w-[85%] min-w-0 rounded-2xl rounded-br-md bg-gradient-brand px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap text-white">
-          {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */}
-          {msg.image ? <img src={msg.image} alt="보낸 이미지" className="mb-2 max-h-40 rounded-lg" /> : null}
-          {msg.text}
+          {msg.images?.length === 1 ? (
+            /* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */
+            <img src={msg.images[0]} alt="보낸 이미지" className="mb-2 max-h-40 rounded-lg" />
+          ) : msg.images?.length ? (
+            <div className="mb-2 grid grid-cols-3 gap-1">
+              {msg.images.map((src, i) => (
+                /* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */
+                <img key={i} src={src} alt={`보낸 이미지 ${i + 1}`} className="aspect-square w-full rounded-md object-cover" />
+              ))}
+            </div>
+          ) : null}
+          {keepParens(msg.text)}
         </div>
       </li>
     );
@@ -218,7 +233,7 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
         <Bot strokeWidth={1.75} className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="rounded-2xl rounded-tl-md card-soft px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-line text-ink tabular-nums">{msg.text}</div>
+        <div className="rounded-2xl rounded-tl-md card-soft px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-line text-ink tabular-nums">{keepParens(msg.text)}</div>
         {msg.streaming ? (
           <p className="mt-2 flex items-center gap-2 px-1 text-[13px] text-ink-3" role="status">
             <span className="flex gap-1" aria-hidden>
@@ -263,7 +278,7 @@ export function AssistantSheet({
   const apply = useApplyDrafts();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
-  const [image, setImage] = useState<ImageInput | null>(null);
+  const [images, setImages] = useState<ImageInput[]>([]);
   const [loading, setLoading] = useState(false);
   const [status, setStatus] = useState<Status>({ configured: null });
   const listRef = useRef<HTMLDivElement>(null);
@@ -341,15 +356,20 @@ export function AssistantSheet({
     cancelRecording();
   }, [pathname, cancelRecording]);
 
-  const send = async (text: string, imageOverride?: ImageInput | null) => {
+  const send = async (text: string, imagesOverride?: ImageInput[]) => {
     const message = text.trim();
-    const img = imageOverride !== undefined ? imageOverride : image;
-    if ((!message && !img) || loading || voiceBusy) return;
-    const userMsg: Message = { id: nextId(), role: "user", text: message || "(이미지)", image: img?.preview };
+    const imgs = imagesOverride ?? images;
+    if ((!message && !imgs.length) || loading || voiceBusy) return;
+    const userMsg: Message = {
+      id: nextId(),
+      role: "user",
+      text: message || (imgs.length > 1 ? `(이미지 ${imgs.length}장)` : "(이미지)"),
+      images: imgs.length ? imgs.map((i) => i.preview) : undefined,
+    };
     const history = messages.map((m) => ({ role: m.role, text: m.text }));
     setMessages((list) => [...list, userMsg]);
     setInput("");
-    setImage(null);
+    setImages([]);
     setLoading(true);
     try {
       const res = await fetch("/api/ai/chat", {
@@ -357,7 +377,7 @@ export function AssistantSheet({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           message,
-          image: img ? { mimeType: img.mimeType, data: img.data } : undefined,
+          images: imgs.length ? imgs.map(({ mimeType, data }) => ({ mimeType, data })) : undefined,
           history,
           snapshot: { ...buildSnapshot(data, today), index: redactNamesDeep(buildEntityIndex(data, today), privacyNames(data)) },
           model: getAiSettings().fastModel,
@@ -409,14 +429,39 @@ export function AssistantSheet({
     }
   };
 
-  const takeFile = async (file?: File | null) => {
-    if (!file) return;
-    if (!file.type.startsWith("image/")) return toast.error("이미지 파일만 보낼 수 있어요");
-    try {
-      setImage(await downscaleImage(file));
-    } catch (e) {
-      toast.error(e instanceof Error ? e.message : "이미지를 읽지 못했어요");
+  /** 고른 · 붙여넣은 · 끌어온 이미지를 최대 MAX_IMAGES장까지 더한다 */
+  const takeFiles = async (list?: FileList | File[] | null) => {
+    const files = Array.from(list ?? []);
+    if (!files.length) return;
+    const pics = files.filter((f) => f.type.startsWith("image/"));
+    if (pics.length < files.length) toast.error("이미지 파일만 보낼 수 있어요");
+    const room = MAX_IMAGES - images.length;
+    if (room <= 0) return toast.error(`이미지는 한 번에 ${MAX_IMAGES}장까지 보낼 수 있어요`);
+    if (pics.length > room) toast.error(`이미지는 한 번에 ${MAX_IMAGES}장까지예요 · ${room}장만 넣었어요`);
+    const picked = pics.slice(0, room);
+    if (!picked.length) return;
+    // 한 장당 용량을 합계 한도의 1/10로 묶어 10장을 모두 넣어도 요청 하나(약 4.5MB) 안에 들게 한다
+    const opts = { maxB64: Math.floor(MAX_TOTAL_B64 / MAX_IMAGES) };
+    const added: ImageInput[] = [];
+    for (const file of picked) {
+      try {
+        added.push(await downscaleImage(file, opts));
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "이미지를 읽지 못했어요");
+      }
     }
+    // 합계 용량 안에 드는 만큼만 넣는다
+    let total = images.reduce((n, i) => n + i.data.length, 0);
+    const fit: ImageInput[] = [];
+    for (const img of added) {
+      if (total + img.data.length > MAX_TOTAL_B64) {
+        toast.error("이미지 용량이 커서 일부는 넣지 못했어요");
+        break;
+      }
+      fit.push(img);
+      total += img.data.length;
+    }
+    if (fit.length) setImages((cur) => [...cur, ...fit].slice(0, MAX_IMAGES));
   };
 
   /* 공유받은 사진 · 글: 창이 열리면 한 번만 바로 보낸다 */
@@ -453,7 +498,7 @@ export function AssistantSheet({
         }
       }
       const text = incoming.text || (img ? "이 사진 내용을 앱에 기록해줘" : "");
-      if (text || img) void sendRef.current(text, img);
+      if (text || img) void sendRef.current(text, img ? [img] : []);
     })();
   }, [open, incoming, onIncomingHandled]);
 
@@ -521,17 +566,35 @@ export function AssistantSheet({
           onDragOver={(e) => e.preventDefault()}
           onDrop={(e) => {
             e.preventDefault();
-            void takeFile(e.dataTransfer.files[0]);
+            void takeFiles(e.dataTransfer.files);
           }}
         >
-          {image ? (
-            <div className="mb-2 flex items-center gap-2 rounded-lg bg-surface-2 p-1.5">
-              {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */}
-              <img src={image.preview} alt="첨부한 이미지" className="size-11 rounded-md object-cover" />
-              <span className="flex-1 text-[13px] text-ink-2">이미지 1장</span>
-              <Button type="button" variant="ghost" size="icon" aria-label="첨부 이미지 빼기" onClick={() => setImage(null)}>
-                <X strokeWidth={1.75} />
-              </Button>
+          {images.length ? (
+            <div className="mb-2 rounded-lg bg-surface-2 p-1.5">
+              <div className="flex min-h-11 items-center gap-2 pl-1.5">
+                <span className="flex-1 text-[13px] text-ink-2 tabular-nums">
+                  이미지 {images.length}장 <span className="text-ink-3">· 최대 {MAX_IMAGES}장</span>
+                </span>
+                <Button type="button" variant="ghost" size="sm" className="h-11 text-ink-3" onClick={() => setImages([])}>
+                  모두 빼기
+                </Button>
+              </div>
+              <ul className="-mx-1.5 flex gap-1.5 overflow-x-auto px-1.5 pb-0.5">
+                {images.map((img, i) => (
+                  <li key={i} className="relative shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */}
+                    <img src={img.preview} alt={`첨부한 이미지 ${i + 1}`} className="size-14 rounded-md object-cover" />
+                    <button
+                      type="button"
+                      aria-label={`첨부 이미지 ${i + 1} 빼기`}
+                      className="absolute top-1 right-1 flex size-6 items-center justify-center rounded-full bg-ink/75 text-white transition-transform after:absolute after:-inset-2.5 active:scale-[0.95]"
+                      onClick={() => setImages((list) => list.filter((_, j) => j !== i))}
+                    >
+                      <X strokeWidth={2} className="size-3.5" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </div>
           ) : null}
           {voiceBusy ? (
@@ -555,7 +618,15 @@ export function AssistantSheet({
             </div>
           ) : null}
           <div className="flex items-end gap-1.5">
-            <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => void takeFile(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="sr-only"
+              tabIndex={-1}
+              onChange={(e) => void takeFiles(e.target.files).finally(() => (e.target.value = ""))}
+            />
             <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 text-ink-3" aria-label="이미지 첨부" onClick={() => fileRef.current?.click()}>
               <ImagePlus strokeWidth={1.75} />
             </Button>
@@ -568,10 +639,10 @@ export function AssistantSheet({
               rows={1}
               onChange={(e) => setInput(e.target.value)}
               onPaste={(e) => {
-                const file = Array.from(e.clipboardData.files).find((f) => f.type.startsWith("image/"));
-                if (file) {
+                const pics = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+                if (pics.length) {
                   e.preventDefault();
-                  void takeFile(file);
+                  void takeFiles(pics);
                 }
               }}
               onKeyDown={(e) => {
@@ -595,7 +666,7 @@ export function AssistantSheet({
               <Button type="button" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="글자로 바꾸는 중" disabled>
                 <Loader2 strokeWidth={1.75} className="animate-spin" />
               </Button>
-            ) : input.trim() || image ? (
+            ) : input.trim() || images.length ? (
               <>
                 {speech.supported ? (
                   <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-xl text-ink-3" aria-label="음성으로 이어 말하기" onClick={startVoice}>

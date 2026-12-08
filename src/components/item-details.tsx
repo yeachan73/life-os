@@ -18,6 +18,7 @@ import { formatMD } from "@/lib/date";
 import { formatWon, cn } from "@/lib/utils";
 import { useLife, type CollectionKey } from "@/lib/store";
 import type { ID, ISODate } from "@/types";
+import { keepParens } from "@/lib/text";
 
 type Item = Record<string, unknown> & { id: ID };
 
@@ -223,7 +224,7 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
                 {notes.map((n) => (
                   <li key={n.date + n.text} className="flex gap-3 px-3.5 py-2.5 text-[13px]">
                     <span className="w-24 shrink-0 text-ink-3 tabular-nums">{formatMD(n.date, false)}</span>
-                    <span className="min-w-0 flex-1 break-words text-ink">{n.text}</span>
+                    <span className="min-w-0 flex-1 break-words text-ink">{keepParens(n.text)}</span>
                   </li>
                 ))}
               </ul>
