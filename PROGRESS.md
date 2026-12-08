@@ -682,3 +682,13 @@ UI와 스토어는 `LifeRepository`만 사용하므로 구현체만 바꾸면 �
 - **하단 탭 아이콘이 떠 보임**: 탭(56px) 아래에 홈 표시줄 영역 34px를 통째로 비웠다 → `--tabbar-pb: max(safe-bottom − 12px, 8px)`. 떠 있는 버튼 · 본문 아래 여백도 같은 변수(`--tabbar-total`, `--fab-bottom`)에서 계산. 가로 안전 영역(left/right)도 반영.
 - **sticky가 멈추던 문제**: `body { overflow-x: hidden }` + `html { overflow-x: clip }` 조합이면 body가 따로 스크롤 컨테이너가 되어 sticky(자산 탭의 하위 탭 등)가 붙지 않는다 → body 규칙 삭제, html의 `clip`만 보조 방어선으로.
 - 점검 결과 그대로 둔 것: viewport 설정(device-width · initialScale 1 · viewportFit cover) 정상, `100vh` 없음(데스크톱 사이드바 `h-screen` → `h-dvh`), 모바일 입력칸 16px 강제 규칙 이미 있음, 음수 마진은 모두 부모 패딩을 되돌리는 용도.
+
+## v2.17 — AI 비서 음성 입력: 검토 후 보내기 · 창 닫으면 즉시 중단
+
+구현 방식: 브라우저 내장 Web Speech API(`webkitSpeechRecognition`, ko-KR). `MediaRecorder` · `getUserMedia` · 서버 STT는 쓰지 않으며 마이크 스트림은 브라우저가 직접 관리한다. 녹음 상태는 `useSpeechInput`(`src/lib/speech.ts`) 안에 있고, 이 훅을 쓰는 `AssistantSheet`는 레이아웃(`app-shell`)에 항상 마운트돼 있다(닫으면 `SheetContent`만 언마운트).
+
+원인과 조치:
+- **정지하면 바로 전송**: `onEnd` → `send()`로 이어져 있었다. → 훅을 `idle → listening → transcribing → idle` 상태 머신으로 바꾸고, 정지(네모)는 `onResult`로 최종 문장을 넘기기만 한다. 화면은 녹음 전 입력 뒤에 공백 하나를 두고 이어 붙인 뒤 입력창 끝에 포커스한다. 보내기는 사용자가 [보내기]를 누를 때만. 정지 후 마지막 결과를 기다리는 동안은 "글자로 바꾸는 중" 상태(스피너 버튼 · 입력창 읽기 전용 · 보내기 막힘)를 보이고, iOS에서 `onend`가 오지 않으면 3초 뒤 직접 마무리한다.
+- **닫았다 열어도 계속 녹음 중**: 듣기 상태가 `onend` 안에서만 풀렸는데, iOS Safari는 `abort()` 뒤 `onend`를 주지 않거나 마이크를 바로 놓지 않을 때가 있다. 또 언마운트 정리는 취소 플래그 없이 `abort()`만 불러, 늦게 온 `onend`가 전송까지 이어질 수 있었다. → `cancelRecording()` 하나로 정리: ① `isCancelledRef = true` ② 콜백 떼기 + `abort()` ③ 타이머 · 받아쓴 글 비우기 + 상태 즉시 `idle` ④ `onCancel`로 입력창을 녹음 전 글로 되돌리기. 모든 콜백은 "지금 인식기이고 취소 안 됨"일 때만 반영한다. 연결한 경로: 닫기 버튼 · 배경 · ESC · 끌어내리기(`onOpenChange(false)`를 감싸 같은 이벤트 안에서), `open → false` 전환, 라우트 이동, 언마운트, 앱 백그라운드(`visibilitychange` · `pagehide`). 듣는 중 [취소] 버튼도 추가.
+- **권한 팝업 반복**: 코드는 탭 1회에 `start()` 1회만 불렀다(열기 · 리렌더 때는 마이크 접근 없음). 듣는 중 다시 시작하는 경우도 이제 막는다. `navigator.permissions.query({name:"microphone"})`로 상태만 미리 확인한다(팝업 없음 · 미지원이면 무시). 거부 상태면 인식기를 만들지 않고 설정 안내를 띄운다. 확인을 `await`한 뒤 시작하면 iOS에서 사용자 탭 맥락이 끊기므로, `start()`는 탭 핸들러 안에서 동기로 호출한다. 남는 반복 팝업은 iOS Safari · 홈 화면 앱(PWA)의 권한 저장 정책 탓이라 코드로 없앨 수 없다.
+- 검증: 가짜 `SpeechRecognition` + jsdom으로 훅을 직접 돌려 14개 시나리오 통과(정지→결과 1회 · 미전송, 취소 후 늦은 콜백 무시, iOS `onend` 누락 대비, 바꾸는 중 취소, 중복 시작, 언마운트, 백그라운드, 권한 거부, 마운트만으로 인식기 0개).

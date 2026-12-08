@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Bot, Check, ImagePlus, Mic, RotateCcw, Square, Undo2, X } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { ArrowUp, Bot, Check, ImagePlus, Loader2, Mic, RotateCcw, Square, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
@@ -290,10 +291,60 @@ export function AssistantSheet({
 
   const update = (m: Message) => setMessages((list) => list.map((x) => (x.id === m.id ? m : x)));
 
+  /* 음성: 말하는 동안 입력창에 받아쓰고, 정지하면 입력창에 채우기만 한다 (보내기는 사용자가 직접) */
+  const voiceBaseRef = useRef(""); // 녹음 시작 전에 입력창에 있던 글
+  const voiceActiveRef = useRef(false); // 이번 녹음이 입력창을 건드리는 중인지
+  const joinVoice = (t: string) => {
+    const base = voiceBaseRef.current.trimEnd();
+    return base && t ? `${base} ${t}` : base || t;
+  };
+  const speech = useSpeechInput({
+    onText: (t) => setInput(joinVoice(t)),
+    onResult: (t) => {
+      voiceActiveRef.current = false;
+      setInput(joinVoice(t.trim()));
+      // 읽고 고칠 수 있게 입력창 끝에 커서
+      requestAnimationFrame(() => {
+        const el = document.getElementById("assistant-input") as HTMLTextAreaElement | null;
+        el?.focus();
+        el?.setSelectionRange(el.value.length, el.value.length);
+      });
+    },
+    // 취소되면 받아쓰던 글을 지우고 녹음 전 입력으로 되돌린다 (창 닫기 · 앱 전환 · 라우트 이동 · 취소 버튼)
+    onCancel: () => {
+      if (!voiceActiveRef.current) return;
+      voiceActiveRef.current = false;
+      setInput(voiceBaseRef.current);
+    },
+    onError: (m) => toast.error(m),
+  });
+  const { cancelRecording, start: startSpeech } = speech;
+  const voiceBusy = speech.phase !== "idle";
+
+  const startVoice = () => {
+    voiceBaseRef.current = input;
+    voiceActiveRef.current = startSpeech();
+  };
+
+  // 닫히는 모든 경로(닫기 버튼 · 배경 클릭 · ESC · 끌어내리기)는 onOpenChange(false)로 모인다 → 같은 이벤트 안에서 즉시 취소
+  const handleOpenChange = (o: boolean) => {
+    if (!o) cancelRecording();
+    onOpenChange(o);
+  };
+  // 부모가 open을 false로 바꾼 경우(다른 시트를 띄우는 등)도 같은 정리. 언마운트는 훅이 직접 정리한다
+  useEffect(() => {
+    if (!open) cancelRecording();
+  }, [open, cancelRecording]);
+  // 라우트 이동(뒤로 가기 등) 시에도 녹음 중단
+  const pathname = usePathname();
+  useEffect(() => {
+    cancelRecording();
+  }, [pathname, cancelRecording]);
+
   const send = async (text: string, imageOverride?: ImageInput | null) => {
     const message = text.trim();
     const img = imageOverride !== undefined ? imageOverride : image;
-    if ((!message && !img) || loading) return;
+    if ((!message && !img) || loading || voiceBusy) return;
     const userMsg: Message = { id: nextId(), role: "user", text: message || "(이미지)", image: img?.preview };
     const history = messages.map((m) => ({ role: m.role, text: m.text }));
     setMessages((list) => [...list, userMsg]);
@@ -406,23 +457,8 @@ export function AssistantSheet({
     })();
   }, [open, incoming, onIncomingHandled]);
 
-  /* 음성: 말하는 동안 입력창에 받아쓰고, 멈추면 바로 보낸다 */
-  const speech = useSpeechInput({
-    onText: (t) => setInput(t),
-    onEnd: (t) => {
-      if (t.trim()) void send(t);
-    },
-    onError: (m) => toast.error(m),
-  });
-
-  // 창을 닫으면 듣던 음성은 보내지 않고 멈춘다
-  const { cancel: cancelSpeech } = speech;
-  useEffect(() => {
-    if (!open) cancelSpeech();
-  }, [open, cancelSpeech]);
-
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent aria-describedby="assistant-desc" className="h-[92dvh] md:h-auto">
         <div data-sheet-drag className="touch-none border-b border-line px-5 pb-3 md:pt-4">
           <div className="flex min-h-11 items-center gap-2 pr-11">
@@ -447,7 +483,7 @@ export function AssistantSheet({
                 </span>
                 <p className="mt-3 text-[15px] font-semibold text-ink">말로 기록하고, 고치고, 지우세요</p>
                 <p className="mt-1 text-[13px] leading-relaxed text-ink-3">
-                  오른쪽 아래 <Mic strokeWidth={1.75} className="inline size-4 align-[-3px]" aria-label="마이크" /> 버튼을 누르고 &ldquo;점심 김밥 4,500원, 비타민 먹었어&rdquo;처럼 말하면 바로 반영돼요. 영수증 · 예약 화면 사진도 돼요.
+                  오른쪽 아래 <Mic strokeWidth={1.75} className="inline size-4 align-[-3px]" aria-label="마이크" /> 버튼을 누르고 &ldquo;점심 김밥 4,500원, 비타민 먹었어&rdquo;처럼 말한 뒤, 입력창에 적힌 글을 확인하고 보내면 반영돼요. 영수증 · 예약 화면 사진도 돼요.
                 </p>
               </div>
               <p className="mt-6 mb-2 text-[13px] font-semibold text-ink-3">이렇게 물어봐도 돼요</p>
@@ -456,7 +492,7 @@ export function AssistantSheet({
                   <li key={q}>
                     <button
                       type="button"
-                      disabled={loading}
+                      disabled={loading || voiceBusy}
                       onClick={() => void send(q)}
                       className="flex min-h-11 w-full items-center rounded-xl card-soft px-3.5 py-2 text-left text-[13px] text-ink-2 transition-transform active:scale-[0.98] disabled:opacity-50"
                     >
@@ -498,11 +534,25 @@ export function AssistantSheet({
               </Button>
             </div>
           ) : null}
-          {speech.listening ? (
-            <p className="mb-2 flex items-center gap-2 px-1 text-[13px] font-medium text-bad" role="status">
-              <span className="size-2 animate-pulse rounded-full bg-bad" aria-hidden />
-              듣고 있어요 · 다 말했으면 <Square strokeWidth={1.75} className="inline size-3.5" aria-label="정지" /> 버튼을 눌러 보내요
-            </p>
+          {voiceBusy ? (
+            <div className="mb-1 flex min-h-11 items-center gap-2 px-1" role="status">
+              {speech.listening ? (
+                <p className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-bad">
+                  <span className="size-2 shrink-0 animate-pulse rounded-full bg-bad" aria-hidden />
+                  <span className="min-w-0">
+                    듣고 있어요 · 다 말했으면 <Square strokeWidth={1.75} className="inline size-3.5 align-[-2px]" aria-label="정지" /> 버튼을 눌러 입력창에 넣어요
+                  </span>
+                </p>
+              ) : (
+                <p className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium text-ink-2">
+                  <Loader2 strokeWidth={1.75} className="size-4 shrink-0 animate-spin" aria-hidden />
+                  말한 내용을 글자로 바꾸는 중이에요
+                </p>
+              )}
+              <Button type="button" variant="ghost" size="sm" className="h-11 shrink-0 text-ink-3" onClick={cancelRecording}>
+                취소
+              </Button>
+            </div>
           ) : null}
           <div className="flex items-end gap-1.5">
             <input ref={fileRef} type="file" accept="image/*" className="sr-only" tabIndex={-1} onChange={(e) => void takeFile(e.target.files?.[0]).finally(() => (e.target.value = ""))} />
@@ -531,21 +581,33 @@ export function AssistantSheet({
                   void send(input);
                 }
               }}
-              placeholder={speech.listening ? "듣고 있어요…" : "한 일을 알려주세요"}
-              readOnly={speech.listening}
+              placeholder={speech.listening ? "듣고 있어요…" : speech.transcribing ? "글자로 바꾸는 중…" : "한 일을 알려주세요"}
+              readOnly={voiceBusy}
+              aria-busy={speech.transcribing || undefined}
               className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-[15px] leading-snug text-ink outline-none placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
             />
-            {/* 오른쪽 주 버튼: 듣는 중 → 정지(보내기), 쓴 내용이 있으면 → 보내기, 비어 있으면 → 마이크 */}
+            {/* 오른쪽 주 버튼: 듣는 중 → 정지(입력창에 넣기만), 바꾸는 중 → 대기, 쓴 내용이 있으면 → 마이크(이어 말하기) + 보내기, 비어 있으면 → 마이크 */}
             {speech.listening ? (
-              <Button type="button" variant="destructive" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성 입력 끝내고 보내기" onClick={speech.stop}>
+              <Button type="button" variant="destructive" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성 입력 끝내기 (보내지 않고 입력창에 넣어요)" onClick={speech.stop}>
                 <Square strokeWidth={1.75} />
               </Button>
-            ) : input.trim() || image ? (
-              <Button type="submit" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="보내기" disabled={loading}>
-                <ArrowUp strokeWidth={1.75} />
+            ) : speech.transcribing ? (
+              <Button type="button" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="글자로 바꾸는 중" disabled>
+                <Loader2 strokeWidth={1.75} className="animate-spin" />
               </Button>
+            ) : input.trim() || image ? (
+              <>
+                {speech.supported ? (
+                  <Button type="button" variant="ghost" size="icon" className="size-11 shrink-0 rounded-xl text-ink-3" aria-label="음성으로 이어 말하기" onClick={startVoice}>
+                    <Mic strokeWidth={1.75} />
+                  </Button>
+                ) : null}
+                <Button type="submit" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="보내기" disabled={loading}>
+                  <ArrowUp strokeWidth={1.75} />
+                </Button>
+              </>
             ) : (
-              <Button type="button" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성으로 말하기" disabled={loading} onClick={speech.start}>
+              <Button type="button" size="icon" className="size-11 shrink-0 rounded-xl" aria-label="음성으로 말하기" onClick={startVoice}>
                 <Mic strokeWidth={1.75} />
               </Button>
             )}
