@@ -136,7 +136,7 @@ export function careTone(status: CareStatus): Tone {
 export function StatusBadge({ status }: { status: CareStatus }) {
   const m = STATUS_META[status];
   return (
-    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-semibold", m.className)}>
+    <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-semibold whitespace-nowrap", m.className)}>
       {m.label}
     </span>
   );
@@ -146,7 +146,7 @@ export function Pill({ children, className }: { children: React.ReactNode; class
   return (
     <span
       className={cn(
-        "inline-flex h-6 shrink-0 items-center rounded-md bg-surface-2 px-2 text-xs font-medium text-ink-2 tabular-nums",
+        "inline-flex h-6 shrink-0 items-center rounded-md bg-surface-2 px-2 text-xs font-medium whitespace-nowrap text-ink-2 tabular-nums",
         className,
       )}
     >

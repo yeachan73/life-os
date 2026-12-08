@@ -211,7 +211,7 @@ export function GuideSheet({
                 { icon: Plus, t: "+ 빠른 기록", d: "AI 비서 옆 흰 버튼이에요. 결제 문자 붙여넣기, 또는 지출 · 가족 일정 · 주기 완료 · 체크인을 직접 입력해요." },
                 { icon: ChevronRight, t: "각 탭에서 직접", d: "항목을 눌러 고치거나, 탭마다 있는 추가 버튼으로 자세히 입력해요." },
               ].map(({ icon: Icon, t, d }, i) => (
-                <li key={t} className="flex gap-3 rounded-2xl card-soft p-3.5">
+                <li key={t} className="flex gap-3 rounded-2xl card-soft p-4">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                     <Icon strokeWidth={1.75} className="size-[18px]" />
                   </span>

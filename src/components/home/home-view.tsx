@@ -240,7 +240,7 @@ function TodayCard() {
 
 function Tile({ href, icon: Icon, label, value, sub, children }: { href: string; icon: LucideIcon; label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <Link href={href} className="flex min-w-0 flex-col rounded-2xl card-soft p-3.5 transition-transform active:scale-[0.98] md:p-4">
+    <Link href={href} className="flex min-w-0 flex-col rounded-2xl card-soft p-4 transition-transform active:scale-[0.98]">
       <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
         <Icon strokeWidth={1.75} className="size-3.5 shrink-0" />
         <span className="truncate">{label}</span>

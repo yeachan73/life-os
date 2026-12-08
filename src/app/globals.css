@@ -164,6 +164,17 @@
     /* 보조 방어선: 넘친 요소가 화면 전체를 가로로 밀지 않게. clip은 스크롤 컨테이너를 만들지 않아 sticky를 깨지 않는다.
        (넘침 자체는 그리드 열 minmax(0,1fr) · flex min-w-0으로 막는다) */
     overflow-x: clip;
+    /* 한글은 어절(띄어쓰기) 단위로만 줄을 바꾼다: "확/인", "27/일" 같은 글자 중간 끊김 방지.
+       overflow-wrap은 anywhere가 아니라 break-word: anywhere는 최소 폭 계산에서도 아무 데나 끊을 수 있다고 보아
+       min-w-0인 flex 열이 한 글자 폭까지 줄어들며 다시 글자 중간에서 끊긴다. break-word는 실제로 넘칠 때(긴 URL · 이메일)만 끊는다 */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+  /* 짧은 제목은 줄 길이를 고르게 (마지막 줄에 한 어절만 남는 것 방지) */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
   /* iOS는 16px 미만 입력칸에 포커스하면 화면을 확대한다 → 모바일 입력칸은 16px 고정 */
   @media (max-width: 767px) {
@@ -173,9 +184,36 @@
       font-size: 16px !important;
     }
   }
+  /*
+   * iOS Safari 날짜 · 시간 입력칸: 기본 모양(appearance)이 자체 최소 폭을 가져 2열 칸에서 옆 칸을 덮거나 창 밖으로 나가고,
+   * 값은 가운데 정렬, 빈 칸은 높이가 0으로 줄어든다. iOS(WebKit 터치)에서만 기본 모양을 끄고 일반 입력칸처럼 맞춘다
+   * (데스크톱 Chrome은 appearance를 끄면 달력 아이콘이 사라질 수 있어 건드리지 않는다)
+   */
+  @supports (-webkit-touch-callout: none) {
+    input[type="date"],
+    input[type="time"],
+    input[type="datetime-local"],
+    input[type="month"] {
+      -webkit-appearance: none;
+      appearance: none;
+      display: block;
+      min-width: 0;
+      max-width: 100%;
+      text-align: left;
+    }
+    input[type="date"]::-webkit-date-and-time-value,
+    input[type="time"]::-webkit-date-and-time-value,
+    input[type="datetime-local"]::-webkit-date-and-time-value,
+    input[type="month"]::-webkit-date-and-time-value {
+      text-align: left;
+      min-height: 1.5em;
+    }
+  }
   body {
     @apply bg-background text-foreground antialiased;
     letter-spacing: -0.01em;
+    /* 모든 숫자(금액 · 날짜 · D-day · 횟수)를 같은 폭으로: 요소마다 tabular-nums를 붙이다 빠뜨리는 곳이 없게 기본값으로 */
+    font-variant-numeric: tabular-nums;
     /* body에 overflow-x: hidden을 주면 html이 clip이라 body가 따로 스크롤 컨테이너가 되어 position: sticky가 멈춘다 → 두지 않는다 */
   }
   button,
