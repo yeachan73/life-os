@@ -28,7 +28,7 @@ const OPTIONS: { value: QuickKind; label: string }[] = [
 function CareComplete() {
   const { data, today } = useLife();
   const list = sortCareByUrgency(data.careItems, today);
-  if (!list.length) return <p className="py-8 text-center text-[14px] text-ink-3">등록된 주기 항목이 없어요. 주기 · 관리 탭에서 추가해보세요.</p>;
+  if (!list.length) return <p className="py-8 text-center text-[13px] text-ink-3">등록된 주기 항목이 없어요. 주기 · 관리 탭에서 추가해보세요.</p>;
   return (
     <ul className="divide-y divide-line">
       {list.map((c) => {
@@ -37,7 +37,7 @@ function CareComplete() {
           <li key={c.id} className="flex min-h-14 items-center gap-3 py-2">
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2">
-                <span className="truncate text-[15px] font-semibold text-ink">{c.name}</span>
+                <span className="truncate text-[14px] font-semibold text-ink">{c.name}</span>
                 <StatusBadge status={info.status} />
               </span>
               <span className="block text-[13px] text-ink-3 tabular-nums">
@@ -60,7 +60,7 @@ function GrowthCheckIn() {
       <section>
         <h3 className="mb-1 text-[13px] font-semibold text-ink-3">꾸준함 트래커 · 오늘 체크인</h3>
         {data.habits.length === 0 ? (
-          <p className="py-3 text-[14px] text-ink-3">등록된 습관이 없어요.</p>
+          <p className="py-3 text-[13px] text-ink-3">등록된 습관이 없어요.</p>
         ) : (
           <ul className="grid grid-cols-2 gap-2">
             {data.habits.map((h) => {
@@ -88,7 +88,7 @@ function GrowthCheckIn() {
                       {checked ? <Check strokeWidth={2.5} className="size-4" /> : <Icon strokeWidth={1.75} className="size-4" />}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[14px] font-semibold text-ink">{h.title}</span>
+                      <span className="block truncate text-[13px] font-semibold text-ink">{h.title}</span>
                       <span className="block text-[12px] text-ink-3 tabular-nums">
                         이번 주 {week}/{h.weeklyTarget}
                       </span>
@@ -103,7 +103,7 @@ function GrowthCheckIn() {
       <section>
         <h3 className="mb-1 text-[13px] font-semibold text-ink-3">취미 기록</h3>
         {data.hobbies.length === 0 ? (
-          <p className="py-3 text-[14px] text-ink-3">등록된 취미가 없어요.</p>
+          <p className="py-3 text-[13px] text-ink-3">등록된 취미가 없어요.</p>
         ) : (
           <ul className="divide-y divide-line rounded-xl border border-line">
             {data.hobbies.map((h) => {
@@ -116,7 +116,7 @@ function GrowthCheckIn() {
                     onClick={() => setLogOpen(open ? null : h.id)}
                     className="flex min-h-12 w-full items-center justify-between gap-2 px-3 text-left transition-transform active:scale-[0.99]"
                   >
-                    <span className="text-[15px] font-medium text-ink">
+                    <span className="text-[14px] font-medium text-ink">
                       {h.name}
                       <span className="ml-1.5 text-[13px] font-normal text-ink-3">{HOBBY_KIND_META[h.kind].logValueLabel}</span>
                     </span>
@@ -152,7 +152,7 @@ export function QuickAddSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent aria-describedby="quick-add-desc">
         <div className="px-5 pt-4 pb-3">
-          <SheetTitle className="text-[19px] font-bold text-ink">빠른 기록</SheetTitle>
+          <SheetTitle className="text-[17px] font-bold text-ink">빠른 기록</SheetTitle>
           <SheetDescription id="quick-add-desc" className="mt-0.5 text-[13px] text-ink-3">
             {mode === "ai" ? "문자 · 메모 · 캡처를 던져 넣으면 알아서 분류해요." : "어느 탭에 있든 바로 기록해요."}
           </SheetDescription>

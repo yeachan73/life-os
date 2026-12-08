@@ -84,7 +84,7 @@ function SheetContent({
         onOpenAutoFocus={handleOpenAutoFocus}
         style={inset ? { ...style, bottom: inset, maxHeight: `calc(100dvh - ${inset}px - 8px)` } : style}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overscroll-contain rounded-t-2xl bg-popover text-[15px] text-popover-foreground ring-1 ring-foreground/10 outline-none duration-200",
+          "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col overscroll-contain rounded-t-2xl bg-popover text-[14px] text-popover-foreground ring-1 ring-foreground/10 outline-none duration-200",
           "data-open:animate-in data-open:slide-in-from-bottom data-closed:animate-out data-closed:slide-out-to-bottom",
           "md:inset-y-0 md:right-0 md:left-auto md:max-h-none md:w-[480px] md:rounded-none md:rounded-l-2xl md:data-open:slide-in-from-right md:data-closed:slide-out-to-right",
           className

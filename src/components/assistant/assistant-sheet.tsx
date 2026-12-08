@@ -62,7 +62,7 @@ function AppliedSummary({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message
   return (
     <div className="mt-2 space-y-2">
       {msg.applied.map((batch, i) => (
-        <div key={i} className="rounded-xl border border-line bg-surface p-3">
+        <div key={i} className="rounded-xl card-soft p-3">
           <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
             <Check strokeWidth={1.75} className="size-4 text-good" />
             {batch.undone ? "되돌렸어요" : <span className="tabular-nums">{batch.lines.length}건 반영했어요</span>}
@@ -185,13 +185,13 @@ function ThinkingBubble() {
       <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-surface-2 text-ink-2" aria-hidden>
         <Bot strokeWidth={1.75} className="size-4" />
       </span>
-      <div className="flex min-h-11 items-center gap-2.5 rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5" role="status">
+      <div className="flex min-h-11 items-center gap-2.5 rounded-2xl rounded-tl-md card-soft px-3.5 py-2.5" role="status">
         <span className="flex gap-1" aria-hidden>
           {[0, 1, 2].map((i) => (
             <span key={i} className="size-1.5 animate-pulse rounded-full bg-ink-3" style={{ animationDelay: `${i * 180}ms` }} />
           ))}
         </span>
-        <span key={step} className="animate-in fade-in-0 text-[14px] text-ink-2 duration-200">
+        <span key={step} className="animate-in fade-in-0 text-[13px] text-ink-2 duration-200">
           {THINKING_STEPS[step][1]}
         </span>
       </div>
@@ -203,7 +203,7 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
   if (msg.role === "user") {
     return (
       <li className="flex justify-end">
-        <div className="max-w-[85%] min-w-0 rounded-2xl rounded-br-md bg-ink px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap text-background">
+        <div className="max-w-[85%] min-w-0 rounded-2xl rounded-br-md bg-gradient-brand px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-wrap text-white">
           {/* eslint-disable-next-line @next/next/no-img-element -- 로컬 data URL 미리보기 */}
           {msg.image ? <img src={msg.image} alt="보낸 이미지" className="mb-2 max-h-40 rounded-lg" /> : null}
           {msg.text}
@@ -217,7 +217,7 @@ function Bubble({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message) => voi
         <Bot strokeWidth={1.75} className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="rounded-2xl rounded-tl-md border border-line bg-surface px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-line text-ink tabular-nums">{msg.text}</div>
+        <div className="rounded-2xl rounded-tl-md card-soft px-3.5 py-2.5 text-[14px] leading-relaxed whitespace-pre-line text-ink tabular-nums">{msg.text}</div>
         {msg.streaming ? (
           <p className="mt-2 flex items-center gap-2 px-1 text-[13px] text-ink-3" role="status">
             <span className="flex gap-1" aria-hidden>
@@ -426,7 +426,7 @@ export function AssistantSheet({
       <SheetContent aria-describedby="assistant-desc" className="h-[92dvh] md:h-auto">
         <div data-sheet-drag className="touch-none border-b border-line px-5 pb-3 md:pt-4">
           <div className="flex min-h-11 items-center gap-2 pr-11">
-            <SheetTitle className="text-[19px] font-bold text-ink">AI 비서</SheetTitle>
+            <SheetTitle className="text-[17px] font-bold text-ink">AI 비서</SheetTitle>
             {messages.length ? (
               <Button variant="ghost" size="sm" className="ml-auto text-ink-3" disabled={loading} onClick={() => setMessages([])}>
                 <RotateCcw strokeWidth={1.75} />새 대화
@@ -445,8 +445,8 @@ export function AssistantSheet({
                 <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-surface-2 text-ink-2">
                   <Bot strokeWidth={1.75} className="size-6" />
                 </span>
-                <p className="mt-3 text-[16px] font-semibold text-ink">말로 기록하고, 고치고, 지우세요</p>
-                <p className="mt-1 text-[14px] leading-relaxed text-ink-3">
+                <p className="mt-3 text-[15px] font-semibold text-ink">말로 기록하고, 고치고, 지우세요</p>
+                <p className="mt-1 text-[13px] leading-relaxed text-ink-3">
                   오른쪽 아래 <Mic strokeWidth={1.75} className="inline size-4 align-[-3px]" aria-label="마이크" /> 버튼을 누르고 &ldquo;점심 김밥 4,500원, 비타민 먹었어&rdquo;처럼 말하면 바로 반영돼요. 영수증 · 예약 화면 사진도 돼요.
                 </p>
               </div>
@@ -458,7 +458,7 @@ export function AssistantSheet({
                       type="button"
                       disabled={loading}
                       onClick={() => void send(q)}
-                      className="flex min-h-11 w-full items-center rounded-xl border border-line bg-surface px-3.5 py-2 text-left text-[14px] text-ink-2 transition-transform active:scale-[0.98] disabled:opacity-50"
+                      className="flex min-h-11 w-full items-center rounded-xl card-soft px-3.5 py-2 text-left text-[13px] text-ink-2 transition-transform active:scale-[0.98] disabled:opacity-50"
                     >
                       {q}
                     </button>
@@ -533,7 +533,7 @@ export function AssistantSheet({
               }}
               placeholder={speech.listening ? "듣고 있어요…" : "한 일을 알려주세요"}
               readOnly={speech.listening}
-              className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-[16px] leading-snug text-ink outline-none placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
+              className="field-sizing-content max-h-32 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-input bg-surface px-3 py-2.5 text-[15px] leading-snug text-ink outline-none placeholder:text-ink-3 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/30"
             />
             {/* 오른쪽 주 버튼: 듣는 중 → 정지(보내기), 쓴 내용이 있으면 → 보내기, 비어 있으면 → 마이크 */}
             {speech.listening ? (

@@ -157,14 +157,14 @@ export function FamilyEventForm({
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span>
-            <span className="block text-[15px] font-medium text-ink">매년 반복</span>
+            <span className="block text-[14px] font-medium text-ink">매년 반복</span>
             <span className="block text-[12px] text-ink-3">생일 · 기념일</span>
           </span>
           <Switch checked={repeatYearly} onCheckedChange={setRepeatYearly} />
         </label>
         <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span>
-            <span className="block text-[15px] font-medium text-ink">중요 일정</span>
+            <span className="block text-[14px] font-medium text-ink">중요 일정</span>
             <span className="block text-[12px] text-ink-3">14일 전부터 알림</span>
           </span>
           <Switch checked={isBig} onCheckedChange={setIsBig} />
@@ -176,7 +176,7 @@ export function FamilyEventForm({
           <ul className="space-y-1">
             {checklist.map((c) => (
               <li key={c.id} className="flex min-h-11 items-center gap-2 rounded-lg bg-surface-2 pl-3">
-                <span className="flex-1 truncate text-[15px] text-ink">{c.text}</span>
+                <span className="flex-1 truncate text-[14px] text-ink">{c.text}</span>
                 <Button type="button" variant="ghost" size="icon" aria-label={`${c.text} 삭제`} className="text-ink-3" onClick={() => setChecklist((l) => l.filter((x) => x.id !== c.id))}>
                   <X strokeWidth={1.75} className="size-4" />
                 </Button>
@@ -214,7 +214,7 @@ export function FamilyEventForm({
           {TEMPLATES[category]
             .filter((t) => !checklist.some((c) => c.text === t))
             .map((t) => (
-              <button key={t} type="button" onClick={() => addItem(t)} className="h-11 rounded-lg border border-dashed border-line px-3 text-sm text-ink-2 transition-transform active:scale-[0.98]">
+              <button key={t} type="button" onClick={() => addItem(t)} className="h-11 rounded-lg border border-dashed border-line px-3 text-[13px] text-ink-2 transition-transform active:scale-[0.98]">
                 + {t}
               </button>
             ))}
@@ -290,7 +290,7 @@ function ChildForm({ onDone }: { onDone: () => void }) {
       </Field>
       <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
         <span>
-          <span className="block text-[15px] font-medium text-ink">출생일로 전환</span>
+          <span className="block text-[14px] font-medium text-ink">출생일로 전환</span>
           <span className="block text-[12px] text-ink-3">출생 이후 일정(접종 · 검진 · 기념일)의 기준일이 바뀌어요</span>
         </span>
         <Switch checked={born} onCheckedChange={setBorn} />

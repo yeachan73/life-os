@@ -115,7 +115,7 @@ function CareForm({
               key={d}
               type="button"
               onClick={() => setIntervalDays(d)}
-              className="h-11 rounded-lg border border-line px-3 text-sm text-ink-2 tabular-nums transition-transform active:scale-[0.98] data-[on=true]:border-ink data-[on=true]:text-ink"
+              className="h-11 rounded-lg border border-line px-3 text-[13px] text-ink-2 tabular-nums transition-transform active:scale-[0.98] data-[on=true]:border-ink data-[on=true]:text-ink"
               data-on={intervalDays === d}
             >
               {d >= 365 ? "1년" : d >= 30 && d % 30 === 0 ? `${d / 30}개월` : `${d}일`}
@@ -129,7 +129,7 @@ function CareForm({
 
       <div className="space-y-4 rounded-xl border border-line bg-surface-2/50 p-4">
         <div>
-          <p className="text-[15px] font-semibold text-ink">AI 실행 정보</p>
+          <p className="text-[14px] font-semibold text-ink">AI 실행 정보</p>
           <p className="mt-0.5 text-[13px] text-ink-3">AI 제안함의 [실행하기]가 이 정보로 예약 문구를 복사하고 링크를 열어요.</p>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -154,7 +154,7 @@ function CareForm({
         </Field>
       </div>
 
-      {urlError ? <p className="text-sm text-bad">URL은 https:// 로 시작하는 주소로 입력해주세요.</p> : null}
+      {urlError ? <p className="text-[13px] text-bad">URL은 https:// 로 시작하는 주소로 입력해주세요.</p> : null}
 
       <DialogFooter className="sm:justify-between">
         {initial ? (

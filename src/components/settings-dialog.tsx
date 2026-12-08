@@ -58,7 +58,7 @@ function ModelSettings() {
       ))}
       <label htmlFor="ai-auto-apply" className="flex min-h-11 cursor-pointer items-center gap-3 border-t border-line pt-3">
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-ink-2">AI 비서 기록 바로 반영</span>
+          <span className="block text-[13px] font-medium text-ink-2">AI 비서 기록 바로 반영</span>
           <span className="block text-[12px] leading-relaxed text-ink-3">켜면 확인 없이 바로 저장해요. 끄면(기본) ‘이렇게 반영할까요?’ 카드로 먼저 보여드려요. 삭제는 항상 확인해요.</span>
         </span>
         <Switch
@@ -108,7 +108,7 @@ function AiStatus() {
       <div className="flex items-start gap-3">
         <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", dot)} aria-hidden />
         <div className="min-w-0 flex-1">
-          <p className="text-[15px] font-semibold text-ink">{title}</p>
+          <p className="text-[14px] font-semibold text-ink">{title}</p>
           {desc ? <p className="mt-0.5 text-[13px] leading-relaxed text-ink-3">{desc}</p> : null}
           <p className="mt-1.5 text-[13px] text-ink-2 tabular-nums">
             {res ? `마지막 생성 ${timeLabel(res.generatedAt, today)}` : "아직 생성한 브리핑이 없어요"}
@@ -145,7 +145,7 @@ function HiddenList() {
         {hiddenSuggestions.map((h) => (
           <li key={h.key} className="flex min-h-12 items-center gap-2 py-1.5 pr-1 pl-3">
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] text-ink">{h.title}</span>
+              <span className="block truncate text-[13px] text-ink">{h.title}</span>
               <span className="block text-[12px] text-ink-3 tabular-nums">
                 {h.reason === "dismissed" ? `${h.date === today ? "오늘" : formatMD(h.date, false)} 완료 처리` : `${formatMD(h.date, false)}까지 미룸`}
               </span>
@@ -282,7 +282,7 @@ export function SettingsDialog({
             <BookOpen strokeWidth={1.75} className="size-5" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold text-ink">사용 설명서</span>
+            <span className="block text-[14px] font-semibold text-ink">사용 설명서</span>
             <span className="block text-[12px] text-ink-3">기능 소개와 덜 손대고 쓰는 방법</span>
           </span>
           <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
@@ -293,7 +293,7 @@ export function SettingsDialog({
         <NotificationSection />
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-2">화면 모드</h3>
+          <h3 className="text-[13px] font-semibold text-ink-2">화면 모드</h3>
           <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1">
             {THEMES.map(({ value, label, icon: Icon }) => (
               <button
@@ -301,7 +301,7 @@ export function SettingsDialog({
                 type="button"
                 onClick={() => setTheme(value)}
                 className={cn(
-                  "flex h-11 items-center justify-center gap-1.5 rounded-lg text-sm font-medium transition-transform active:scale-[0.98]",
+                  "flex h-11 items-center justify-center gap-1.5 rounded-lg text-[13px] font-medium transition-transform active:scale-[0.98]",
                   theme === value ? "bg-surface text-ink ring-1 ring-line" : "text-ink-3",
                 )}
               >
@@ -313,13 +313,13 @@ export function SettingsDialog({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-2">AI 브리핑</h3>
+          <h3 className="text-[13px] font-semibold text-ink-2">AI 브리핑</h3>
           <AiStatus />
           <ModelSettings />
         </section>
 
         <section className="space-y-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+          <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
             <EyeOff strokeWidth={1.75} className="size-4" />
             숨긴 제안 <span className="font-normal text-ink-3 tabular-nums">{hiddenSuggestions.length}</span>
           </h3>
@@ -327,7 +327,7 @@ export function SettingsDialog({
         </section>
 
         <section className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-2">데이터</h3>
+          <h3 className="text-[13px] font-semibold text-ink-2">데이터</h3>
           <p className="text-[13px] text-ink-3">
             {cloud
               ? "데이터는 내 공간에 저장되고, 같은 공간에 합류한 사람끼리만 같은 내용을 봐요. 정기적으로 JSON 백업도 받아두세요."
@@ -377,7 +377,7 @@ export function SettingsDialog({
           </div>
           {confirm ? (
             <div role="alert" className="space-y-2 rounded-xl bg-bad-soft p-3">
-              <p className="text-[14px] font-medium text-ink">{confirmText}</p>
+              <p className="text-[13px] font-medium text-ink">{confirmText}</p>
               <p className="text-[13px] text-ink-2">되돌릴 수 없어요. 필요하면 먼저 JSON 백업을 받아두세요.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" className="bg-surface" onClick={() => setConfirm(null)}>

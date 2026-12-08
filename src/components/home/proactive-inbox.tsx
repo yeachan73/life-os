@@ -115,7 +115,7 @@ function SuggestionCard({ s, primary = false }: { s: Suggestion; primary?: boole
   const cross = s.source === "cashflow" || s.source === "context";
 
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 md:p-5">
+    <article className="flex min-w-0 flex-col rounded-2xl card-soft p-4 md:p-5">
       <div className="mb-2 flex items-center gap-2 text-[13px]">
         <span className="flex items-center gap-1.5 font-semibold">
           <span className={cn("size-1.5 rounded-full", sev.dot)} aria-hidden />
@@ -188,11 +188,91 @@ function ConflictCard({ s }: { s: Suggestion }) {
   );
 }
 
+/** 홈용 한 줄 제안: 제목 · 한 줄 설명 · 작은 버튼 3개 */
+function CompactRow({ s }: { s: Suggestion }) {
+  const { execute, complete, snooze } = useSuggestionActions(s);
+  const conflict = s.source === "conflict";
+  const sev = SEVERITY_META[s.severity];
+  return (
+    <li className="border-t border-line py-3 first:border-t-0 first:pt-0 last:pb-0">
+      <div className="flex items-start gap-2">
+        {conflict ? (
+          <AlertTriangle strokeWidth={1.75} className={cn("mt-0.5 size-4 shrink-0", s.severity === "high" ? "text-bad" : "text-warn")} aria-label="일정 충돌" />
+        ) : (
+          <span className={cn("mt-[7px] size-1.5 shrink-0 rounded-full", sev.dot)} aria-hidden />
+        )}
+        <div className="min-w-0 flex-1">
+          <h3 className="text-[14px] leading-snug font-semibold text-ink tabular-nums">{s.title}</h3>
+          <p className="mt-0.5 line-clamp-2 text-[13px] leading-relaxed text-ink-3 tabular-nums">{s.body}</p>
+        </div>
+      </div>
+      <div className="mt-2 flex gap-1.5 pl-6">
+        <Button size="sm" variant="secondary" onClick={execute}>
+          {conflict ? "일정 조정" : "실행하기"}
+        </Button>
+        <Button size="sm" variant="ghost" className="text-ink-2" onClick={complete}>
+          <Check strokeWidth={1.75} />
+          {conflict ? "확인" : s.completable === "gifticon" ? "사용 완료" : "완료"}
+        </Button>
+        <Button size="sm" variant="ghost" className="text-ink-3" onClick={() => snooze(conflict ? 3 : 7)}>
+          <Clock3 strokeWidth={1.75} />
+          {conflict ? "3일 뒤" : "다음 주"}
+        </Button>
+      </div>
+    </li>
+  );
+}
+
+const COMPACT_PREVIEW = 2;
+
+/** 홈: 충돌 먼저, 2개만 보이고 나머지는 펼쳐서 */
+function CompactInbox() {
+  const { suggestions, briefing, refreshBriefing } = useLife();
+  const loading = briefing.status === "loading";
+  const [expanded, setExpanded] = useState(false);
+  if (loading && !briefing.response) return null;
+  if (!suggestions.length) return null;
+  const ordered = [...suggestions.filter((x) => x.source === "conflict"), ...suggestions.filter((x) => x.source !== "conflict")];
+  const visible = expanded ? ordered : ordered.slice(0, COMPACT_PREVIEW);
+  return (
+    <section aria-labelledby="inbox-title" className="rounded-2xl card-soft p-4 md:p-5">
+      <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <Sparkles strokeWidth={1.75} className="size-4 shrink-0 text-brand" />
+          <h2 id="inbox-title" className="text-[15px] font-bold text-ink">
+            챙겨볼 것
+          </h2>
+          <span className="text-[13px] text-ink-3 tabular-nums">{suggestions.length}</span>
+        </div>
+        <Button variant="ghost" size="icon" className="text-ink-3" onClick={() => void refreshBriefing()} disabled={loading} aria-label="AI 브리핑 새로고침">
+          <RefreshCw strokeWidth={1.75} className={cn(loading && "animate-spin")} />
+        </Button>
+      </div>
+      <ul>
+        {visible.map((x) => (
+          <CompactRow key={x.key} s={x} />
+        ))}
+      </ul>
+      {ordered.length > COMPACT_PREVIEW ? (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          onClick={() => setExpanded((v) => !v)}
+          className="mt-1 flex min-h-11 w-full items-center justify-center gap-1 text-[13px] font-medium text-ink-3 tabular-nums"
+        >
+          {expanded ? "접기" : ordered.length - COMPACT_PREVIEW + "개 더 보기"}
+          <ChevronDown strokeWidth={1.75} className={cn("size-4 transition-transform", expanded && "rotate-180")} />
+        </button>
+      ) : null}
+    </section>
+  );
+}
+
 function InboxSkeleton() {
   return (
     <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
       {[0, 1, 2].map((i) => (
-        <div key={i} className={cn("rounded-2xl border border-line bg-surface p-4 md:p-5", i === 2 && "hidden lg:block")}>
+        <div key={i} className={cn("rounded-2xl card-soft p-4 md:p-5", i === 2 && "hidden lg:block")}>
           <Skeleton className="mb-3 h-3.5 w-24 rounded" />
           <Skeleton className="mb-2 h-5 w-3/4 rounded" />
           <Skeleton className="mb-1.5 h-4 w-full rounded" />
@@ -208,7 +288,12 @@ function InboxSkeleton() {
   );
 }
 
-export function ProactiveInbox() {
+export function ProactiveInbox({ compact = false }: { compact?: boolean }) {
+  if (compact) return <CompactInbox />;
+  return <FullInbox />;
+}
+
+function FullInbox() {
   const { suggestions, headline, briefing, refreshBriefing } = useLife();
   const loading = briefing.status === "loading";
   const firstLoad = loading && !briefing.response;
@@ -260,7 +345,7 @@ export function ProactiveInbox() {
       {firstLoad ? (
         <InboxSkeleton />
       ) : suggestions.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface">
+        <div className="rounded-2xl card-soft">
           <EmptyState icon={Inbox} title="지금은 챙길 게 없어요" description="주기가 다가오거나 일정이 겹치면 먼저 알려드릴게요." />
         </div>
       ) : (

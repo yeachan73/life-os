@@ -115,14 +115,14 @@ export function HouseholdSection() {
 
   return (
     <section className="space-y-2">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+      <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
         <Users strokeWidth={1.75} className="size-4" />
         함께 쓰는 사람
       </h3>
 
       {!info ? (
         loadFailed ? (
-          <div className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-sm text-ink-3">
+          <div className="flex items-center justify-between gap-3 rounded-xl border border-line p-3 text-[13px] text-ink-3">
             공간 정보를 불러오지 못했어요.
             <Button variant="outline" size="sm" onClick={() => void load()}>
               다시 시도
@@ -140,7 +140,7 @@ export function HouseholdSection() {
           <ul className="divide-y divide-line">
             {info.members.map((m) => (
               <li key={m.email} className="flex min-h-11 items-center gap-2 py-2">
-                <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{m.email}</span>
+                <span className="min-w-0 flex-1 truncate text-[13px] text-ink">{m.email}</span>
                 {m.is_me && <Badge variant="secondary">나</Badge>}
                 <Badge variant="outline">{m.role === "owner" ? "만든 사람" : "멤버"}</Badge>
               </li>
@@ -150,7 +150,7 @@ export function HouseholdSection() {
           <div className="space-y-1.5">
             <span className="text-[12px] font-medium text-ink-3">초대 코드</span>
             <div className="flex items-center gap-2">
-              <span className="flex h-11 flex-1 items-center rounded-xl bg-surface-2 px-3 font-mono text-[15px] font-semibold tracking-[0.2em] text-ink tabular-nums">
+              <span className="flex h-11 flex-1 items-center rounded-xl bg-surface-2 px-3 font-mono text-[14px] font-semibold tracking-[0.2em] text-ink tabular-nums">
                 {info.invite_code}
               </span>
               <Button variant="outline" className="h-11" onClick={() => void copyCode()}>
@@ -196,7 +196,7 @@ export function HouseholdSection() {
           </Button>
         </div>
         {confirmJoin && (
-          <p role="alert" className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm text-warn">
+          <p role="alert" className="rounded-xl bg-warn-soft px-3 py-2.5 text-[13px] text-warn">
             지금 공간에는 나만 있고 데이터가 있어요. 합류하면 이 데이터는 삭제돼요. 필요하면 먼저 아래 &lsquo;데이터 › 백업 내보내기&rsquo;를 해두세요.
           </p>
         )}
@@ -206,7 +206,7 @@ export function HouseholdSection() {
         <div className="space-y-2">
           {confirmLeave ? (
             <div className="space-y-2 rounded-xl border border-line p-3">
-              <p className="text-sm text-ink-2">이 공간에서 나가면 데이터가 빈 새 공간으로 옮겨가요. 이 공간의 데이터는 남은 사람에게 그대로 남아요.</p>
+              <p className="text-[13px] text-ink-2">이 공간에서 나가면 데이터가 빈 새 공간으로 옮겨가요. 이 공간의 데이터는 남은 사람에게 그대로 남아요.</p>
               <div className="grid grid-cols-2 gap-2">
                 <Button variant="outline" className="h-11" disabled={busy} onClick={() => setConfirmLeave(false)}>
                   취소
@@ -225,7 +225,7 @@ export function HouseholdSection() {
       )}
 
       {error && (
-        <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2.5 text-sm text-bad">
+        <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
           {error}
         </p>
       )}

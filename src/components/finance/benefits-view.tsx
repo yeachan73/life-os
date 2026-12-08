@@ -54,14 +54,14 @@ function CardPromoItem({ p, onEdit }: { p: CardPromo; onEdit: () => void }) {
       <button type="button" onClick={onEdit} className="min-w-0 p-4 text-left transition-transform active:scale-[0.99]">
         <span className="flex items-start justify-between gap-2">
           <span className="min-w-0">
-            <span className="block truncate text-[15px] font-bold text-ink">{p.cardName}</span>
+            <span className="block truncate text-[14px] font-bold text-ink">{p.cardName}</span>
             <span className="mt-0.5 block text-[13px] leading-snug text-ink-2">{p.event}</span>
           </span>
           <Badge className={STATUS_CLASS[p.status]}>{CARD_STATUS_LABEL[p.status]}</Badge>
         </span>
         <span className="mt-3 flex items-baseline justify-between gap-2 text-[13px] tabular-nums">
           <span className="text-ink-3">
-            실적 <b className="text-[15px] font-bold text-ink">{formatWon(p.currentAmount)}</b> / {formatWonCompact(p.targetAmount)}
+            실적 <b className="text-[14px] font-bold text-ink">{formatWon(p.currentAmount)}</b> / {formatWonCompact(p.targetAmount)}
           </span>
           <span className={cn("font-semibold", info.met ? "text-good" : urgent ? "text-warn" : "text-ink-2")}>
             {info.met ? "달성" : `${formatWon(info.shortfall)} 부족`}
@@ -163,7 +163,7 @@ function GifticonItem({ g, onEdit }: { g: Gifticon; onEdit: () => void }) {
           {g.used ? "사용" : expired ? "만료" : dDay(g.expiresAt, today)}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={cn("block truncate text-[15px] font-semibold text-ink", g.used && "line-through")}>
+          <span className={cn("block truncate text-[14px] font-semibold text-ink", g.used && "line-through")}>
             {g.brand} <span className="font-medium text-ink-2">{g.item}</span>
           </span>
           <span className="block truncate text-[13px] text-ink-3 tabular-nums">
@@ -214,7 +214,7 @@ function GifticonSection({ onEdit }: { onEdit: (t: BenefitTarget) => void }) {
         <EmptyState icon={Gift} title="등록된 기프티콘이 없어요" description="+ 빠른 기록에 기프티콘 캡처를 던져 넣으면 유효기간까지 자동으로 읽어요." className="py-6" />
       ) : (
         <>
-          {live.length === 0 ? <p className="py-3 text-center text-[14px] text-ink-3">쓸 수 있는 기프티콘을 모두 썼어요.</p> : null}
+          {live.length === 0 ? <p className="py-3 text-center text-[13px] text-ink-3">쓸 수 있는 기프티콘을 모두 썼어요.</p> : null}
           <ul className="grid grid-cols-1 gap-2 lg:grid-cols-2">
             {(showUsed ? [...live, ...rest] : live).map((g) => (
               <GifticonItem key={g.id} g={g} onEdit={() => onEdit({ type: "gift", item: g })} />
@@ -258,7 +258,7 @@ function RaffleItem({ r, onEdit }: { r: RaffleEvent; onEdit: () => void }) {
               </span>
             ) : null}
           </span>
-          <span className={cn("mt-1 block text-[15px] leading-snug font-semibold text-ink", r.result === "lost" && "text-ink-3")}>{r.title}</span>
+          <span className={cn("mt-1 block text-[14px] leading-snug font-semibold text-ink", r.result === "lost" && "text-ink-3")}>{r.title}</span>
           <span className="mt-0.5 block truncate text-[13px] text-ink-3 tabular-nums">
             참여 {formatShort(r.enteredAt)} · 발표 {formatShort(r.announceAt)}
             {r.memo ? ` · ${r.memo}` : ""}

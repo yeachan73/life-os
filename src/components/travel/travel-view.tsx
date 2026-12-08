@@ -50,7 +50,7 @@ function CopyCode({ code, label }: { code: string; label: string }) {
       type="button"
       onClick={() => copyWithToast(code, label)}
       aria-label={`${label} ${code} 복사`}
-      className="inline-flex h-11 max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 px-3 font-mono text-[14px] font-semibold tracking-wide text-ink tabular-nums transition-transform hover:border-ink-3/40 active:scale-[0.98]"
+      className="inline-flex h-11 max-w-full items-center gap-1.5 rounded-lg border border-line bg-surface-2/60 px-3 font-mono text-[13px] font-semibold tracking-wide text-ink tabular-nums transition-transform hover:border-ink-3/40 active:scale-[0.98]"
     >
       <span className="truncate">{code}</span>
       <Copy strokeWidth={1.75} className="size-3.5 shrink-0 text-ink-3" />
@@ -79,7 +79,7 @@ function TripCard({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
       <button
         type="button"
         onClick={onOpen}
-        className="flex h-full w-full items-stretch gap-4 rounded-xl border border-line bg-surface p-4 text-left transition-transform hover:border-ink-3/30 active:scale-[0.98]"
+        className="flex h-full w-full items-stretch gap-4 rounded-xl card-soft p-4 text-left transition-transform hover:border-ink-3/30 active:scale-[0.98]"
       >
         <span
           className={cn(
@@ -87,11 +87,11 @@ function TripCard({ trip, onOpen }: { trip: Trip; onOpen: () => void }) {
             ongoing ? "bg-good-soft text-good" : days <= 14 ? "bg-brand-soft text-brand" : "bg-surface-2 text-ink",
           )}
         >
-          <span className="text-[20px] leading-none font-bold tracking-tight tabular-nums">{ongoing ? "여행 중" : dDay(trip.startDate, today)}</span>
+          <span className="text-[18px] leading-none font-bold tracking-tight tabular-nums">{ongoing ? "여행 중" : dDay(trip.startDate, today)}</span>
           <span className="mt-1 text-[12px] font-medium text-ink-3 tabular-nums">{tripLength(trip)}</span>
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[16px] font-bold text-ink">{trip.title}</span>
+          <span className="block truncate text-[15px] font-bold text-ink">{trip.title}</span>
           <span className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-3">
             <MapPin strokeWidth={1.75} className="size-3.5 shrink-0" />
             <span className="truncate">{trip.destination}</span>
@@ -173,7 +173,7 @@ function SheetSection({
   return (
     <section className="border-t border-line px-5 py-4">
       <div className="mb-2 flex min-h-11 items-center justify-between">
-        <h3 className="flex items-center gap-2 text-[15px] font-bold text-ink">
+        <h3 className="flex items-center gap-2 text-[14px] font-bold text-ink">
           <Icon strokeWidth={1.75} className="size-[18px] text-ink-3" />
           {title}
         </h3>
@@ -235,8 +235,8 @@ function TripDetailSheet({
                 {trip.startDate <= today ? (trip.endDate >= today ? "여행 중" : "다녀온 여행") : dDay(trip.startDate, today)}
                 <span className="ml-1.5 font-medium text-ink-3">{tripLength(trip)}</span>
               </p>
-              <SheetTitle className="mt-1 pr-10 text-[22px] leading-tight font-bold tracking-tight text-ink">{trip.title}</SheetTitle>
-              <SheetDescription id="trip-sheet-desc" className="mt-1 text-[14px] text-ink-3 tabular-nums">
+              <SheetTitle className="mt-1 pr-10 text-[20px] leading-tight font-bold tracking-tight text-ink">{trip.title}</SheetTitle>
+              <SheetDescription id="trip-sheet-desc" className="mt-1 text-[13px] text-ink-3 tabular-nums">
                 {trip.destination} · {dateRange(trip.startDate, trip.endDate)}
                 {trip.companions ? ` · ${trip.companions}` : ""}
               </SheetDescription>
@@ -267,12 +267,12 @@ function TripDetailSheet({
                       </div>
                       <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
                         <div className="min-w-0">
-                          <p className="text-[20px] font-bold text-ink tabular-nums">{f.departTime ?? "--:--"}</p>
+                          <p className="text-[18px] font-bold text-ink tabular-nums">{f.departTime ?? "--:--"}</p>
                           <p className="truncate text-[13px] text-ink-2">{f.from}</p>
                         </div>
                         <Plane strokeWidth={1.75} className="size-4 text-ink-3" />
                         <div className="min-w-0 text-right">
-                          <p className="text-[20px] font-bold text-ink tabular-nums">{f.arriveTime ?? "--:--"}</p>
+                          <p className="text-[18px] font-bold text-ink tabular-nums">{f.arriveTime ?? "--:--"}</p>
                           <p className="truncate text-[13px] text-ink-2">{f.to}</p>
                         </div>
                       </div>
@@ -293,7 +293,7 @@ function TripDetailSheet({
                     <li key={s.id} className="rounded-xl bg-surface-2/60 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[15px] font-semibold text-ink">{s.name}</p>
+                          <p className="text-[14px] font-semibold text-ink">{s.name}</p>
                           <p className="text-[13px] text-ink-3 tabular-nums">
                             {dateRange(s.checkIn, s.checkOut)} · {tripNights({ startDate: s.checkIn, endDate: s.checkOut })}박
                           </p>
@@ -342,7 +342,7 @@ function TripDetailSheet({
                     <li key={c.id} className="rounded-xl bg-surface-2/60 p-3">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-[15px] font-semibold text-ink">{c.company}</p>
+                          <p className="text-[14px] font-semibold text-ink">{c.company}</p>
                           {c.place ? <p className="text-[13px] text-ink-3">{c.place}</p> : null}
                         </div>
                         <RemoveButton label={c.company} onClick={() => removeFrom("cars", c.id, c.company)} />
@@ -373,7 +373,7 @@ function TripDetailSheet({
                         {items.map((p) => (
                           <li key={p.id} className="flex min-h-11 items-center gap-3">
                             <span className="w-12 shrink-0 text-[13px] font-semibold text-ink-2 tabular-nums">{p.time ?? "종일"}</span>
-                            <span className="min-w-0 flex-1 text-[15px] text-ink">{p.title}</span>
+                            <span className="min-w-0 flex-1 text-[14px] text-ink">{p.title}</span>
                             <RemoveButton label={p.title} onClick={() => removeFrom("plans", p.id, p.title)} />
                           </li>
                         ))}
@@ -385,7 +385,7 @@ function TripDetailSheet({
 
               <section className="border-t border-line px-5 py-4">
                 <div className="mb-2 flex min-h-11 items-center justify-between">
-                  <h3 className="flex items-center gap-2 text-[15px] font-bold text-ink">
+                  <h3 className="flex items-center gap-2 text-[14px] font-bold text-ink">
                     <ListChecks strokeWidth={1.75} className="size-[18px] text-ink-3" />
                     준비물 체크리스트
                   </h3>
@@ -412,7 +412,7 @@ function TripDetailSheet({
                         >
                           {c.done ? <Check strokeWidth={2.5} className="size-3.5" /> : null}
                         </span>
-                        <span className={cn("text-[15px]", c.done ? "text-ink-3 line-through" : "text-ink")}>{c.text}</span>
+                        <span className={cn("text-[14px]", c.done ? "text-ink-3 line-through" : "text-ink")}>{c.text}</span>
                       </button>
                       <RemoveButton label={c.text} onClick={() => removeFrom("checklist", c.id, c.text)} />
                     </li>
@@ -472,7 +472,7 @@ function PastSection({ onEdit, onAdd }: { onEdit: (t: Trip) => void; onAdd: () =
             {years.map((y) => (
               <li key={y.year} className="min-w-0 rounded-xl bg-surface-2 p-3">
                 <p className="text-[13px] text-ink-3 tabular-nums">{y.year}년</p>
-                <p className="mt-0.5 text-[18px] font-bold text-ink tabular-nums">
+                <p className="mt-0.5 text-[16px] font-bold text-ink tabular-nums">
                   {y.count}회<span className="ml-1 text-[13px] font-medium text-ink-3">· {y.nights}박</span>
                 </p>
                 <p className="truncate text-[13px] text-ink-3 tabular-nums">{y.cost ? `경비 ${formatWonCompact(y.cost)}` : "경비 기록 없음"}</p>
@@ -492,7 +492,7 @@ function PastSection({ onEdit, onAdd }: { onEdit: (t: Trip) => void; onAdd: () =
                         className="grid min-h-14 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 py-2 text-left transition-transform active:scale-[0.98] md:grid-cols-[minmax(0,14rem)_9.5rem_minmax(0,1fr)_7rem]"
                       >
                         <span className="min-w-0">
-                          <span className="block truncate text-[15px] font-semibold text-ink">{t.title}</span>
+                          <span className="block truncate text-[14px] font-semibold text-ink">{t.title}</span>
                           <span className="block truncate text-[12px] text-ink-3">{t.destination}</span>
                         </span>
                         <span className="text-right text-[13px] text-ink-2 tabular-nums md:text-left">
@@ -500,7 +500,7 @@ function PastSection({ onEdit, onAdd }: { onEdit: (t: Trip) => void; onAdd: () =
                           <span className="ml-1 text-ink-3">· {tripNights(t)}박</span>
                         </span>
                         <span className="col-span-1 mt-0.5 truncate text-[13px] text-ink-3 md:mt-0">{t.memo ?? ""}</span>
-                        <span className="mt-0.5 text-right text-[14px] font-semibold text-ink tabular-nums md:mt-0">
+                        <span className="mt-0.5 text-right text-[13px] font-semibold text-ink tabular-nums md:mt-0">
                           {t.totalCost ? formatWon(t.totalCost) : "-"}
                         </span>
                       </button>

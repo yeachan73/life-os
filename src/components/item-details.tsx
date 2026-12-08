@@ -166,7 +166,7 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
       <SheetContent aria-describedby={`detail-desc-${id}`} className="max-h-[88dvh]">
         <div data-sheet-drag className="touch-none border-b border-line px-5 pb-3 md:pt-4">
           <div className="flex min-h-11 items-center pr-11">
-            <SheetTitle className="truncate text-[19px] font-bold text-ink">{title}</SheetTitle>
+            <SheetTitle className="truncate text-[17px] font-bold text-ink">{title}</SheetTitle>
           </div>
           <SheetDescription id={`detail-desc-${id}`} className="text-[13px] text-ink-3">
             {spec.label} · 쌓아둔 정보 전체
@@ -178,9 +178,9 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
               <h3 id={`detail-basic-${id}`} className="mb-1.5 text-[13px] font-semibold text-ink-3">
                 기본 정보
               </h3>
-              <dl className="divide-y divide-line rounded-xl border border-line bg-surface">
+              <dl className="divide-y divide-line rounded-xl card-soft">
                 {basics.map(([f, v]) => (
-                  <div key={f.key} className="flex gap-3 px-3.5 py-2.5 text-[14px]">
+                  <div key={f.key} className="flex gap-3 px-3.5 py-2.5 text-[13px]">
                     <dt className="w-24 shrink-0 text-ink-3">{f.label.split(" (")[0].split("(")[0]}</dt>
                     <dd className="min-w-0 flex-1 break-words text-ink tabular-nums">{v}</dd>
                   </div>
@@ -193,7 +193,7 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
             <h3 id={`detail-extra-${id}`} className="mb-1.5 text-[13px] font-semibold text-ink-3">
               추가 정보
             </h3>
-            <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+            <div className="divide-y divide-line rounded-xl card-soft">
               {extras.map(([k, v], i) => (
                 <ExtraRow key={k} id={`${id}-e${i}`} label={k} value={v} today={today} onSave={(nv) => setExtras({ [k]: nv }, `'${k}'을(를) 고쳤어요`)} onRemove={() => setExtras({ [k]: null }, `'${k}'을(를) 지웠어요`)} />
               ))}
@@ -219,9 +219,9 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
               <h3 id={`detail-notes-${id}`} className="mb-1.5 text-[13px] font-semibold text-ink-3">
                 날짜별 메모 <span className="tabular-nums">{notes.length}</span>
               </h3>
-              <ul className="divide-y divide-line rounded-xl border border-line bg-surface">
+              <ul className="divide-y divide-line rounded-xl card-soft">
                 {notes.map((n) => (
-                  <li key={n.date + n.text} className="flex gap-3 px-3.5 py-2.5 text-[14px]">
+                  <li key={n.date + n.text} className="flex gap-3 px-3.5 py-2.5 text-[13px]">
                     <span className="w-24 shrink-0 text-ink-3 tabular-nums">{formatMD(n.date, false)}</span>
                     <span className="min-w-0 flex-1 break-words text-ink">{n.text}</span>
                   </li>
@@ -240,7 +240,7 @@ function ExtraRow({ id, label, value, today, onSave, onRemove }: { id: string; l
   const [text, setText] = useState(value);
   return (
     <div className="flex min-h-11 items-center gap-2 px-3.5 py-1">
-      <span className="w-24 shrink-0 truncate text-[14px] text-ink-3">{label}</span>
+      <span className="w-24 shrink-0 truncate text-[13px] text-ink-3">{label}</span>
       {editing ? (
         <Input
           id={id}
@@ -260,7 +260,7 @@ function ExtraRow({ id, label, value, today, onSave, onRemove }: { id: string; l
           className="h-10"
         />
       ) : (
-        <button type="button" className="min-h-11 min-w-0 flex-1 text-left text-[14px] break-words text-ink tabular-nums" aria-label={`${label}: ${value} (눌러서 고치기)`} onClick={() => setEditing(true)}>
+        <button type="button" className="min-h-11 min-w-0 flex-1 text-left text-[13px] break-words text-ink tabular-nums" aria-label={`${label}: ${value} (눌러서 고치기)`} onClick={() => setEditing(true)}>
           {formatExtraValue(value, today)}
         </button>
       )}

@@ -80,7 +80,7 @@ export function Sparkline({ metric, height = 72 }: { metric: HealthMetric; heigh
       })}
       {a && active !== null ? (
         <div
-          className="pointer-events-none absolute -top-9 z-10 -translate-x-1/2 rounded-lg border border-line bg-surface px-2 py-1 text-xs whitespace-nowrap text-ink tabular-nums"
+          className="pointer-events-none absolute -top-9 z-10 -translate-x-1/2 rounded-lg card-soft px-2 py-1 text-xs whitespace-nowrap text-ink tabular-nums"
           style={{ left: `${Math.min(85, Math.max(15, (x(active) / W) * 100))}%` }}
         >
           <span className="text-ink-3">{formatShort(a.date)}</span> <b>{a.value}</b>

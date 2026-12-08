@@ -13,12 +13,12 @@ export function StorageGate({ children }: { children: React.ReactNode }) {
   if (!loadError) return <>{children}</>;
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-5 pb-[env(safe-area-inset-bottom)]">
-      <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 text-center">
+      <div className="w-full max-w-sm rounded-2xl card-soft p-6 text-center">
         <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-warn-soft text-warn">
           <DatabaseZap strokeWidth={1.75} className="size-6" />
         </div>
-        <h1 className="text-lg font-bold text-ink">데이터를 불러오지 못했어요</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-3">{loadError}</p>
+        <h1 className="text-[16px] font-bold text-ink">데이터를 불러오지 못했어요</h1>
+        <p className="mt-2 text-[13px] leading-relaxed text-ink-3">{loadError}</p>
         <p className="mt-2 text-[12px] text-ink-3">기존 데이터를 지키기 위해 저장을 멈췄어요.</p>
         <div className="mt-6 grid gap-2">
           <Button onClick={() => window.location.reload()}>

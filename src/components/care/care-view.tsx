@@ -87,11 +87,11 @@ function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
         : `${info.remaining}일 남음`;
 
   return (
-    <article id={item.id} className="flex scroll-mt-6 flex-col rounded-2xl border border-line bg-surface p-4 md:p-5">
+    <article id={item.id} className="flex scroll-mt-6 flex-col rounded-2xl card-soft p-4 md:p-5">
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
-            <h3 className="truncate text-[17px] font-bold text-ink">{item.name}</h3>
+            <h3 className="truncate text-[16px] font-bold text-ink">{item.name}</h3>
             <StatusBadge status={info.status} />
           </div>
           <p className="mt-0.5 text-[13px] text-ink-3 tabular-nums">
@@ -105,9 +105,9 @@ function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-2">
-        <p className="text-2xl font-bold tracking-tight text-ink tabular-nums">
+        <p className="text-[21px] font-bold tracking-tight text-ink tabular-nums">
           D+{info.elapsed}
-          <span className="ml-1.5 text-sm font-medium text-ink-3">/ 권장 {item.intervalDays}일</span>
+          <span className="ml-1.5 text-[13px] font-medium text-ink-3">/ 권장 {item.intervalDays}일</span>
         </p>
         <span
           className={cn(
@@ -163,7 +163,7 @@ function CareCard({ item, onEdit }: { item: CareItem; onEdit: () => void }) {
               <ul className="flex flex-wrap gap-1.5">
                 {item.history.slice(0, 8).map((d, i) => (
                   <li key={d}>
-                    <Pill className={cn(i === 0 && "bg-ink text-background")}>{formatShort(d)}</Pill>
+                    <Pill className={cn(i === 0 && "bg-gradient-brand text-white")}>{formatShort(d)}</Pill>
                   </li>
                 ))}
               </ul>
@@ -240,7 +240,7 @@ export function CareView() {
       <FilterChips label="카테고리 필터" options={options} value={filter} onChange={setFilter} />
 
       {list.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface">
+        <div className="rounded-2xl card-soft">
           <EmptyState
             icon={Repeat}
             title={filter === "all" ? "아직 주기 항목이 없어요" : `${CARE_CATEGORY_LABEL[filter]} 항목이 없어요`}

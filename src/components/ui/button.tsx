@@ -4,14 +4,14 @@ import { cn } from "@/lib/utils"
 import { Slot } from "radix-ui"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent bg-clip-padding text-[15px] font-semibold whitespace-nowrap transition-[transform,background-color,border-color,color,opacity] duration-150 active:scale-[0.98] outline-none select-none cursor-pointer focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-xl border border-transparent bg-clip-padding text-[14px] font-semibold whitespace-nowrap transition-[transform,background-color,border-color,color,opacity,filter] duration-150 active:scale-[0.98] outline-none select-none cursor-pointer focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        brand: "bg-brand text-white hover:bg-brand/90",
+        default: "bg-gradient-brand text-white shadow-brand hover:brightness-110",
+        brand: "bg-gradient-brand text-white shadow-brand hover:brightness-110",
         outline:
-          "border-border bg-background hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+          "border-[var(--edge)] bg-surface text-ink shadow-soft-sm hover:bg-surface-2 aria-expanded:bg-surface-2 aria-expanded:text-foreground",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
         ghost:
@@ -24,8 +24,8 @@ const buttonVariants = cva(
         default:
           "h-11 gap-1.5 px-4",
         xs: "h-11 gap-1 px-2.5 text-[13px]",
-        sm: "h-11 gap-1 px-3 text-sm",
-        lg: "h-12 gap-2 px-5 text-base",
+        sm: "h-11 gap-1 px-3 text-[13px]",
+        lg: "h-12 gap-2 px-5 text-[15px]",
         icon: "size-11",
         "icon-xs": "size-11",
         "icon-sm": "size-11",

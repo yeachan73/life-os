@@ -1,17 +1,18 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { ArrowUpRight, Baby, BookOpen, CalendarDays, ChevronRight, Database, Plane, Repeat, Sprout, Wallet, X, type LucideIcon } from "lucide-react";
+import { Baby, BookOpen, CalendarDays, Check, ChevronRight, Database, Plane, Sprout, Sun, Wallet, X, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Card, CardTitle, Page, PageHeader, PageSkeleton, ProgressBar, StatusBadge, careTone, EmptyState } from "@/components/common";
+import { Card, CardTitle, Page, PageHeader, PageSkeleton, ProgressBar } from "@/components/common";
 import { CompleteTodayButton } from "@/components/care/care-shared";
 import { ProactiveInbox } from "@/components/home/proactive-inbox";
 import { useShellActions } from "@/components/shell-actions";
 import { markGuideSeen, useGuideSeen } from "@/lib/guide-seen";
 import { agendaWithin, type TimelineSource } from "@/lib/cross-domain";
-import { budgetStatus, careInfo, habitWeekCount, sortCareByUrgency, tripLength, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
-import { ageLabel, buildMilestones, nextMilestones, pregnancyWeek } from "@/lib/family";
+import { budgetStatus, careInfo, habitWeekCount, sortCareByUrgency, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
+import { ageLabel, pregnancyWeek } from "@/lib/family";
 import { dDay, formatMD, greeting } from "@/lib/date";
 import { useLife } from "@/lib/store";
 import { cn, formatWon, formatWonCompact } from "@/lib/utils";
@@ -22,7 +23,7 @@ function SampleBanner() {
   const { data, hideSampleBanner, resetToEmpty } = useLife();
   if (!data.meta.sample || data.meta.sampleBannerHidden) return null;
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-2xl card-soft p-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
           <Database strokeWidth={1.75} className="size-[18px]" />
@@ -66,9 +67,9 @@ function GuideWelcome() {
   const { openGuide } = useShellActions();
   if (seen) return null;
   return (
-    <div className="flex flex-col gap-3 rounded-2xl border border-line bg-surface p-4 sm:flex-row sm:items-center">
+    <div className="flex flex-col gap-3 rounded-2xl card-soft p-4 sm:flex-row sm:items-center">
       <div className="flex min-w-0 flex-1 gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-ink text-background">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-gradient-brand text-white">
           <BookOpen strokeWidth={1.75} className="size-[18px]" />
         </span>
         <div className="min-w-0">
@@ -95,155 +96,200 @@ function GuideWelcome() {
   );
 }
 
-/* ───────── 요약 타일 ───────── */
+/* ───────── 오늘 할 일: 오늘 일정 · 영양제 · 루틴 · 습관 · 때가 된 관리 ───────── */
 
-function Tile({ href, icon: Icon, label, children }: { href: string; icon: LucideIcon; label: string; children: React.ReactNode }) {
+function CheckRow({ checked, label, meta, onToggle }: { checked: boolean; label: string; meta?: string; onToggle: () => void }) {
   return (
-    <Link href={href} className="group flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-4 transition-transform active:scale-[0.98] md:p-5">
-      <span className="flex items-center justify-between">
-        <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-3 md:text-sm">
-          <Icon strokeWidth={1.75} className="size-4 shrink-0" />
-          <span className="truncate">{label}</span>
+    <li>
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={checked}
+        onClick={onToggle}
+        className="flex min-h-11 w-full items-center gap-3 rounded-lg text-left transition-transform active:scale-[0.99]"
+      >
+        <span className={cn("flex size-[22px] shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors", checked ? "border-good bg-good text-white" : "border-input")}>
+          {checked ? <Check strokeWidth={2.5} className="size-3" /> : null}
         </span>
-        <ChevronRight strokeWidth={1.75} className="size-4 shrink-0 text-ink-3 transition-transform group-hover:translate-x-0.5" />
+        <span className={cn("min-w-0 flex-1 truncate text-[14px]", checked ? "text-ink-3 line-through decoration-ink-3/40" : "font-medium text-ink")}>{label}</span>
+        {meta ? <span className="shrink-0 text-[12px] text-ink-3">{meta}</span> : null}
+      </button>
+    </li>
+  );
+}
+
+const TODAY_PREVIEW = 6;
+
+function TodayCard() {
+  const { data, today, toggleRoutine, toggleHabit } = useLife();
+  const [expanded, setExpanded] = useState(false);
+  const events = agendaWithin(data, today, 0).filter((e) => e.date === today);
+  // 때가 된 관리 3개 + 오늘 끝낸 것(완료로 남겨 보여준다)
+  const care = [
+    ...sortCareByUrgency(data.careItems, today).filter((c) => c.lastDoneAt !== today && careInfo(c, today).status !== "ok").slice(0, 3),
+    ...data.careItems.filter((c) => c.lastDoneAt === today),
+  ].slice(0, 5);
+  // 처음 열었을 때 이미 한 것만 아래로 — 지금 체크한 항목이 자리를 옮겨 사라지지 않게
+  const [doneAtOpen] = useState(() => new Set([...data.routines.filter((r) => r.log.includes(today)).map((r) => r.id), ...data.habits.filter((h) => h.checkIns.includes(today)).map((h) => h.id)]));
+  // 이번 주 목표를 이미 채운 습관은 오늘 목록에서 뺀다 (오늘 체크한 건 남겨서 완료로 보인다)
+  const habits = data.habits.filter((h) => h.checkIns.includes(today) || habitWeekCount(h, today) < h.weeklyTarget);
+  type Row = { key: string; done: boolean; node: React.ReactNode };
+  const checks: Row[] = [
+    ...data.routines.map((r) => {
+      const done = r.log.includes(today);
+      return {
+        key: r.id,
+        done,
+        node: (
+          <CheckRow
+            key={r.id}
+            checked={done}
+            label={r.dose ? r.name + " " + r.dose : r.name}
+            meta={r.kind === "supplement" ? "영양제" : "루틴"}
+            onToggle={() => {
+              if (toggleRoutine(r.id)) toast.success(r.name + " 완료");
+            }}
+          />
+        ),
+      };
+    }),
+    ...habits.map((h) => {
+      const done = h.checkIns.includes(today);
+      return {
+        key: h.id,
+        done,
+        node: (
+          <CheckRow
+            key={h.id}
+            checked={done}
+            label={h.title}
+            meta={"습관 " + Math.min(habitWeekCount(h, today), h.weeklyTarget) + "/" + h.weeklyTarget}
+            onToggle={() => {
+              if (toggleHabit(h.id)) toast.success(h.title + " 체크인");
+            }}
+          />
+        ),
+      };
+    }),
+  ];
+  // 아직 안 한 것부터 (처음 열었을 때 기준)
+  const ordered = [...checks.filter((c) => !doneAtOpen.has(c.key)), ...checks.filter((c) => doneAtOpen.has(c.key))];
+  const shown = expanded ? ordered : ordered.slice(0, TODAY_PREVIEW);
+  const doneCount = checks.filter((c) => c.done).length + care.filter((c) => c.lastDoneAt === today).length;
+  const total = checks.length + care.length;
+  const empty = !events.length && !total;
+  return (
+    <Card>
+      <CardTitle icon={Sun} title="오늘" meta={total ? <span className="tabular-nums">{doneCount}/{total} 완료</span> : undefined} />
+      {empty ? (
+        <p className="pb-1 text-[14px] text-ink-3">오늘은 챙길 일이 없어요. 편하게 보내세요.</p>
+      ) : (
+        <div className="space-y-3">
+          {events.length ? (
+            <ul className="space-y-1" aria-label="오늘 일정">
+              {events.map((e) => (
+                <li key={e.key}>
+                  <Link href={e.href} className="flex min-h-11 items-center gap-3 rounded-lg bg-surface-2 px-3 transition-transform active:scale-[0.99]">
+                    <span className="w-11 shrink-0 text-[13px] font-semibold text-ink-2 tabular-nums">{e.time ?? "하루"}</span>
+                    <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-ink">{e.title}</span>
+                    <span className="shrink-0 text-[12px] text-ink-3">{e.label}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {care.length ? (
+            <ul aria-label="때가 된 관리">
+              {care.map((item) => {
+                const info = careInfo(item, today);
+                const doneToday = item.lastDoneAt === today;
+                return (
+                  <li key={item.id} className="flex min-h-11 items-center gap-3">
+                    <span className={cn("size-1.5 shrink-0 rounded-full", doneToday ? "bg-good" : info.status === "overdue" ? "bg-bad" : "bg-warn")} aria-hidden />
+                    <span className={cn("min-w-0 flex-1 truncate text-[14px]", doneToday ? "text-ink-3" : "font-medium text-ink")}>
+                      {item.name}
+                      {!doneToday ? (
+                        <span className="ml-1.5 text-[12px] font-normal text-ink-3 tabular-nums">{info.remaining < 0 ? -info.remaining + "일 지남" : info.remaining === 0 ? "오늘" : info.remaining + "일 남음"}</span>
+                      ) : null}
+                    </span>
+                    <CompleteTodayButton item={item} today={today} size="sm" className="shrink-0" />
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
+          {shown.length ? <ul aria-label="오늘 체크할 것">{shown.map((r) => r.node)}</ul> : null}
+          {ordered.length > TODAY_PREVIEW ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="flex min-h-11 w-full items-center justify-center gap-1 text-[13px] font-medium text-ink-3 tabular-nums"
+            >
+              {expanded ? "접기" : ordered.length - TODAY_PREVIEW + "개 더 보기"}
+              <ChevronRight strokeWidth={1.75} className={cn("size-4 transition-transform", expanded ? "-rotate-90" : "rotate-90")} />
+            </button>
+          ) : null}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/* ───────── 한눈에: 작은 요약 4칸 ───────── */
+
+function Tile({ href, icon: Icon, label, value, sub, children }: { href: string; icon: LucideIcon; label: string; value: React.ReactNode; sub?: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <Link href={href} className="flex min-w-0 flex-col rounded-2xl card-soft p-3.5 transition-transform active:scale-[0.98] md:p-4">
+      <span className="flex min-w-0 items-center gap-1.5 text-[12px] text-ink-3">
+        <Icon strokeWidth={1.75} className="size-3.5 shrink-0" />
+        <span className="truncate">{label}</span>
       </span>
+      <span className="mt-1.5 truncate text-[17px] font-bold tracking-tight text-ink tabular-nums md:text-[19px]">{value}</span>
+      {sub ? <span className="mt-0.5 truncate text-[12px] text-ink-3 tabular-nums">{sub}</span> : null}
       {children}
     </Link>
   );
 }
 
-function SpendTile() {
+function SummaryTiles() {
   const { data, today } = useLife();
   const b = budgetStatus(data, today);
   const over = b.ratio > b.monthProgress + 0.05;
-  return (
-    <Tile href="/finance" icon={Wallet} label="이번 달 지출">
-      <p className="mt-2 truncate text-xl font-bold tracking-tight text-ink tabular-nums md:text-[24px]">{formatWon(b.spent)}</p>
-      <ProgressBar value={b.ratio} tone={b.ratio >= 1 ? "bad" : over ? "warn" : "brand"} marker={b.monthProgress} className="mt-3" label="예산 대비 지출" />
-      <p className="mt-2 truncate text-[13px] text-ink-3 tabular-nums">
-        {formatWonCompact(b.budget)} 중 <span className={cn("font-semibold", over ? "text-warn" : "text-ink-2")}>{Math.round(b.ratio * 100)}%</span>
-      </p>
-    </Tile>
-  );
-}
-
-function FamilyTile() {
-  const { data, today } = useLife();
-  if (data.child) {
-    const pw = !data.child.birthDate ? pregnancyWeek(data.child.dueDate, today) : null;
-    const next = nextMilestones(buildMilestones(data.child, data.milestones, today), today, 1)[0];
-    return (
-      <Tile href="/family" icon={Baby} label={data.child.name}>
-        <p className="mt-2 truncate text-xl font-bold tracking-tight text-ink tabular-nums md:text-[24px]">
-          {pw ? `${pw.week}주 ${pw.day}일` : ageLabel(data.child, today).split(" · ")[0]}
-        </p>
-        <p className="mt-1 truncate text-[13px] text-ink-3 tabular-nums">{pw ? `출산까지 ${dDay(data.child.dueDate, today)}` : ageLabel(data.child, today)}</p>
-        {next ? <p className="mt-0.5 truncate text-[13px] text-ink-2 tabular-nums">다음 · {next.title} {dDay(next.effectiveDate, today)}</p> : null}
-      </Tile>
-    );
-  }
-  const ev = upcomingFamilyEvents(data.familyEvents, today)[0];
-  return (
-    <Tile href="/family" icon={CalendarDays} label="가족 일정">
-      {ev ? (
-        <>
-          <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums md:text-[24px]">{dDay(ev.date, today)}</p>
-          <p className="mt-1 truncate text-[13px] text-ink-2">{ev.ev.title}</p>
-        </>
-      ) : (
-        <p className="mt-2 text-[14px] text-ink-3">예정된 일정이 없어요</p>
-      )}
-    </Tile>
-  );
-}
-
-function TripTile() {
-  const { data, today } = useLife();
   const trip = upcomingTrips(data.trips, today)[0];
-  return (
-    <Tile href="/travel" icon={Plane} label="다가오는 여행">
-      {trip ? (
-        <>
-          <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums md:text-[24px]">{trip.startDate <= today ? "여행 중" : dDay(trip.startDate, today)}</p>
-          <p className="mt-1 truncate text-[13px] text-ink-2">{trip.title}</p>
-          <p className="mt-0.5 truncate text-[13px] text-ink-3 tabular-nums">
-            {formatMD(trip.startDate, false)} · {tripLength(trip)}
-          </p>
-        </>
-      ) : (
-        <p className="mt-2 text-[14px] text-ink-3">예정된 여행이 없어요</p>
-      )}
-    </Tile>
-  );
-}
-
-function GrowthTile() {
-  const { data, today } = useLife();
   const done = data.habits.reduce((s, h) => s + Math.min(habitWeekCount(h, today), h.weeklyTarget), 0);
   const target = data.habits.reduce((s, h) => s + h.weeklyTarget, 0);
-  const todayDone = data.habits.filter((h) => h.checkIns.includes(today)).length;
+  let family: { label: string; icon: LucideIcon; value: string; sub?: string };
+  if (data.child) {
+    const pw = !data.child.birthDate ? pregnancyWeek(data.child.dueDate, today) : null;
+    family = {
+      label: data.child.name,
+      icon: Baby,
+      value: pw ? pw.week + "주 " + pw.day + "일" : ageLabel(data.child, today).split(" · ")[0],
+      sub: pw ? "출산까지 " + dDay(data.child.dueDate, today) : undefined,
+    };
+  } else {
+    const ev = upcomingFamilyEvents(data.familyEvents, today)[0];
+    family = { label: "가족 일정", icon: CalendarDays, value: ev ? dDay(ev.date, today) : "없음", sub: ev?.ev.title };
+  }
   return (
-    <Tile href="/growth" icon={Sprout} label="이번 주 꾸준함">
-      {target ? (
-        <>
-          <p className="mt-2 text-xl font-bold tracking-tight text-ink tabular-nums md:text-[24px]">
-            {done}
-            <span className="text-[15px] font-medium text-ink-3">/{target}회</span>
-          </p>
-          <ProgressBar value={done / target} tone={done >= target ? "good" : "brand"} className="mt-3" label="주간 체크인 달성률" />
-          <p className="mt-2 truncate text-[13px] text-ink-3 tabular-nums">오늘 체크인 {todayDone}/{data.habits.length}</p>
-        </>
-      ) : (
-        <p className="mt-2 text-[14px] text-ink-3">습관을 추가해보세요</p>
-      )}
-    </Tile>
+    <div className="grid grid-cols-2 gap-2.5 md:gap-3 lg:grid-cols-4">
+      <Tile href="/finance" icon={Wallet} label="이번 달 지출" value={formatWon(b.spent)}>
+        <ProgressBar value={b.ratio} tone={b.ratio >= 1 ? "bad" : over ? "warn" : "brand"} marker={b.monthProgress} className="mt-2 h-1.5" label="예산 대비 지출" />
+        <span className="mt-1.5 truncate text-[12px] text-ink-3 tabular-nums">
+          {formatWonCompact(b.budget)} 중 {Math.round(b.ratio * 100)}%
+        </span>
+      </Tile>
+      <Tile href="/family" icon={family.icon} label={family.label} value={family.value} sub={family.sub} />
+      <Tile href="/travel" icon={Plane} label="다가오는 여행" value={trip ? (trip.startDate <= today ? "여행 중" : dDay(trip.startDate, today)) : "없음"} sub={trip?.title} />
+      <Tile href="/growth" icon={Sprout} label="이번 주 꾸준함" value={target ? done + "/" + target + "회" : "-"} sub={target ? undefined : "습관을 추가해보세요"}>
+        {target ? <ProgressBar value={done / target} tone={done >= target ? "good" : "brand"} className="mt-2 h-1.5" label="주간 체크인 달성률" /> : null}
+      </Tile>
+    </div>
   );
 }
 
-/* ───────── 퀵 주기 · 2주 일정 ───────── */
-
-function QuickCare() {
-  const { data, today } = useLife();
-  const top = sortCareByUrgency(data.careItems, today).slice(0, 4);
-  return (
-    <Card className="lg:col-span-2">
-      <CardTitle
-        icon={Repeat}
-        title="퀵 주기 관리"
-        meta="임박한 순"
-        action={
-          <Link href="/care" className="flex h-11 items-center gap-0.5 px-1 text-sm font-medium text-ink-3 hover:text-ink">
-            전체 <ChevronRight strokeWidth={1.75} className="size-4" />
-          </Link>
-        }
-      />
-      {top.length === 0 ? (
-        <EmptyState icon={Repeat} title="등록된 주기 항목이 없어요" description="주기 · 관리 탭에서 머리 커트, 대청소 같은 반복 일을 추가해보세요." />
-      ) : (
-        <ul className="grid grid-cols-1 gap-x-6 md:grid-cols-2">
-          {top.map((item) => {
-            const info = careInfo(item, today);
-            return (
-              <li key={item.id} className="flex items-center gap-3 border-t border-line py-3 first:border-t-0 md:[&:nth-child(2)]:border-t-0">
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-[15px] font-semibold text-ink">{item.name}</span>
-                    <StatusBadge status={info.status} />
-                  </div>
-                  <ProgressBar value={info.ratio} tone={careTone(info.status)} className="mt-2 h-1.5" label={`${item.name} 주기 진행률`} />
-                  <p className="mt-1.5 text-[13px] text-ink-3 tabular-nums">
-                    D+{info.elapsed} / 권장 {item.intervalDays}일
-                  </p>
-                </div>
-                <CompleteTodayButton item={item} today={today} size="sm" className="shrink-0" />
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
-  );
-}
+/* ───────── 이번 주 일정 (오늘 것은 위 '오늘'에) ───────── */
 
 const AGENDA_DOT: Record<TimelineSource, string> = {
   trip: "bg-brand",
@@ -252,37 +298,46 @@ const AGENDA_DOT: Record<TimelineSource, string> = {
   care: "bg-ink-3",
   hobby: "bg-ink-3",
 };
+const WEEK_PREVIEW = 4;
 
 function WeekAgenda() {
   const { data, today } = useLife();
-  const all = agendaWithin(data, today, 14);
-  const list = all.slice(0, 6);
+  const all = agendaWithin(data, today, 7).filter((e) => e.date > today);
+  const list = all.slice(0, WEEK_PREVIEW);
   return (
     <Card>
-      <CardTitle icon={CalendarDays} title="2주 안의 일정" meta={all.length ? `${all.length}건` : undefined} />
+      <CardTitle
+        icon={CalendarDays}
+        title="이번 주"
+        meta={all.length ? all.length + "건" : undefined}
+        action={
+          <Link href="/family" className="flex h-11 items-center gap-0.5 px-1 text-[13px] font-medium text-ink-3 hover:text-ink">
+            전체 <ChevronRight strokeWidth={1.75} className="size-4" />
+          </Link>
+        }
+      />
       {list.length === 0 ? (
-        <EmptyState icon={CalendarDays} title="2주 안에 일정이 없어요" className="py-6" />
+        <p className="pb-1 text-[14px] text-ink-3">7일 안에 예정된 일정이 없어요.</p>
       ) : (
-        <ul className="space-y-0.5">
+        <ul>
           {list.map((e) => (
             <li key={e.key}>
-              <Link href={e.href} className="flex min-h-12 items-center gap-3 rounded-xl py-1.5 transition-transform active:scale-[0.98]">
-                <span className="w-12 shrink-0 text-[15px] font-bold text-ink tabular-nums">{dDay(e.date, today)}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium text-ink">{e.title}</span>
-                  <span className="flex items-center gap-1.5 truncate text-[13px] text-ink-3 tabular-nums">
+              <Link href={e.href} className="flex min-h-11 items-center gap-3 rounded-lg transition-transform active:scale-[0.99]">
+                <span className="w-10 shrink-0 text-[13px] font-semibold text-ink tabular-nums">{dDay(e.date, today)}</span>
+                <span className="min-w-0 flex-1 py-1">
+                  <span className="block truncate text-[14px] text-ink">{e.title}</span>
+                  <span className="flex items-center gap-1.5 text-[12px] text-ink-3 tabular-nums">
                     <span className={cn("size-1.5 shrink-0 rounded-full", AGENDA_DOT[e.source])} aria-hidden />
                     {formatMD(e.date)}
-                    {e.time ? ` ${e.time}` : ""} · {e.label}
+                    {e.time ? " " + e.time : ""}
                   </span>
                 </span>
-                <ArrowUpRight strokeWidth={1.75} className="size-4 shrink-0 text-ink-3" />
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {all.length > list.length ? <p className="mt-1 text-center text-[13px] text-ink-3 tabular-nums">외 {all.length - list.length}건</p> : null}
+      {all.length > list.length ? <p className="mt-1 text-center text-[12px] text-ink-3 tabular-nums">외 {all.length - list.length}건</p> : null}
     </Card>
   );
 }
@@ -292,20 +347,19 @@ export function HomeView() {
   if (!ready) return <PageSkeleton title="오늘" />;
   return (
     <Page>
-      <PageHeader title={greeting(hour)} subtitle={<span className="tabular-nums">{formatMD(today)} · 오늘의 라이프 브리핑</span>} />
+      <PageHeader title={greeting(hour)} subtitle={<span className="tabular-nums">{formatMD(today)}</span>} />
       <GuideWelcome />
       <SampleBanner />
-      <ProactiveInbox />
-      <div className="grid grid-cols-2 gap-3 md:gap-4 lg:grid-cols-4">
-        <SpendTile />
-        <FamilyTile />
-        <TripTile />
-        <GrowthTile />
-      </div>
       <div className="grid gap-4 lg:grid-cols-3">
-        <QuickCare />
-        <WeekAgenda />
+        <div className="space-y-4 lg:col-span-2">
+          <TodayCard />
+          <ProactiveInbox compact />
+        </div>
+        <div className="space-y-4">
+          <WeekAgenda />
+        </div>
       </div>
+      <SummaryTiles />
     </Page>
   );
 }

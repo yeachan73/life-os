@@ -73,7 +73,7 @@ function PasswordForm() {
         <Input id="new-password2" type="password" autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} className="h-11" />
       </div>
       {error && (
-        <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2.5 text-sm text-bad">
+        <p role="alert" className="rounded-xl bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
           {error}
         </p>
       )}
@@ -111,7 +111,7 @@ export function AccountSection() {
 
   return (
     <section className="space-y-2">
-      <h3 className="text-sm font-semibold text-ink-2">계정</h3>
+      <h3 className="text-[13px] font-semibold text-ink-2">계정</h3>
       <form
         action="/auth/signout"
         method="post"
@@ -134,7 +134,7 @@ export function AccountSection() {
           <UserRound strokeWidth={1.75} className="size-[18px]" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold text-ink">{email ?? "로그인됨"}</span>
+          <span className="block truncate text-[14px] font-semibold text-ink">{email ?? "로그인됨"}</span>
           <span className="block text-[12px] text-ink-3">클라우드에 저장돼요</span>
         </span>
         <Button type="submit" variant="outline" size="sm" disabled={leaving}>

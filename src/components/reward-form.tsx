@@ -110,7 +110,7 @@ function RewardForm({ initial, group, onDone }: { initial?: RewardProgram; group
 
       {showTier ? (
         <fieldset className="space-y-3 rounded-xl border border-line p-3">
-          <legend className="px-1 text-sm font-medium text-ink-2">등급 유지 · 승급 실적 (선택)</legend>
+          <legend className="px-1 text-[13px] font-medium text-ink-2">등급 유지 · 승급 실적 (선택)</legend>
           <Field label="실적 이름" htmlFor="rw-plabel">
             <Input id="rw-plabel" value={progressLabel} onChange={(e) => setProgressLabel(e.target.value)} placeholder="예: 다이아몬드 유지" />
           </Field>

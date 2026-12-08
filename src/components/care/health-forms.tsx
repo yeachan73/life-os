@@ -117,7 +117,7 @@ function RecordForm({ metric, onDone }: { metric: HealthMetric; onDone: () => vo
             className="pr-16"
             onChange={(e) => setValue(e.target.value.replace(/[^\d.]/g, "").replace(/(\..*)\./g, "$1"))}
           />
-          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[15px] text-ink-3">{metric.unit}</span>
+          <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[14px] text-ink-3">{metric.unit}</span>
         </div>
       </Field>
       <Field label="측정일" htmlFor="rec-date">

@@ -6,11 +6,13 @@
 - Data Layer (v1): Clean TypeScript repository pattern backed by localStorage + rich Korean seed data, structured so Supabase can be swapped in later without changing UI components.
 - AI Layer: Server Route Handler (`/api/ai/briefing`) supporting Gemini API (`GEMINI_API_KEY`) with automatic rule-based + realistic mock fallback when the API key is not set.
 
-## Strict Design System (Anti-AI-Slop Rules)
-- Aesthetic: Toss / Linear / Apple Health inspired ultra-clean minimalist light & dark mode (default: crisp off-white `#F7F8FA` background, pure white `#FFFFFF` cards, subtle `1px solid #E5E8EB` borders).
+## Design System (Soft UI — v2.15, 사용자 지정 "gradient-colored-ui-kit-collection" 기준)
+- Aesthetic: soft UI. Grey-blue page background (`#E9EEF3`), white rounded cards (`card-soft`: 하얀 면 + 밝은 테두리 + 부드러운 그림자 `--shadow-soft`), large radius (`--radius: 0.9rem`). Dark mode keeps the same structure (`#12151B` / `#1B1F27`).
+- Accent: sky-blue → indigo gradient (`bg-gradient-brand`, `--brand-from` → `--brand-to`) only for primary buttons, active chips/tabs, progress bars, switches, user chat bubbles. Everything else stays white/grey. Status colors (good/warn/bad) stay solid.
+- Font: Montserrat for Latin · numbers (next/font), Pretendard for Hangul.
+- Use the tokens/utilities (`card-soft`, `shadow-soft`, `shadow-soft-sm`, `shadow-brand`, `bg-gradient-brand`) instead of ad-hoc colors or Tailwind `shadow-lg/xl`.
 - FORBIDDEN:
-  - No purple/blue AI gradients or glowing neon effects.
-  - No heavy drop shadows (`shadow-lg`, `shadow-xl` banned; use borders and subtle elevation).
+  - No neon glows, no multi-color rainbow gradients, no gradients on body text or large backgrounds.
   - No emoji spam in headings or navigation labels. Use Lucide icons (`strokeWidth={1.75}`) consistently.
   - No generic placeholder charts with meaningless random numbers.
 - Typography & Numbers:

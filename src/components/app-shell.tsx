@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 
 function LogoMark() {
   return (
-    <div className="flex size-8 items-center justify-center rounded-[10px] bg-ink text-background">
+    <div className="flex size-8 items-center justify-center rounded-[10px] bg-gradient-brand text-white">
       <svg viewBox="0 0 24 24" className="size-[18px]" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
         <path d="M5 12a7 7 0 1 0 7-7" />
         <path d="M12 9v3l2 2" />
@@ -43,16 +43,16 @@ function Sidebar({
   const pathname = usePathname();
   const { ready, today } = useLife();
   return (
-    <aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 flex-col self-start border-r border-line bg-surface md:flex">
+    <aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 flex-col self-start bg-transparent md:flex">
       <div className="flex h-16 items-center gap-2.5 px-5">
         <LogoMark />
-        <span className="text-[17px] font-bold tracking-tight text-ink">Life OS</span>
+        <span className="text-[16px] font-bold tracking-tight text-ink">Life OS</span>
       </div>
       <div className="px-3 pb-2">
         <button
           type="button"
           onClick={onQuickAdd}
-          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-ink text-[15px] font-semibold text-background transition-transform hover:bg-ink/90 active:scale-[0.98]"
+          className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand text-[14px] font-semibold text-white shadow-brand transition-transform hover:brightness-110 active:scale-[0.98]"
         >
           <Plus strokeWidth={1.75} className="size-[18px]" />
           빠른 기록
@@ -60,7 +60,7 @@ function Sidebar({
         <button
           type="button"
           onClick={onAssistant}
-          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[15px] font-semibold text-ink transition-transform hover:bg-surface-2 active:scale-[0.98]"
+          className="mt-2 flex h-11 w-full items-center justify-center gap-2 rounded-xl card-soft text-[14px] font-semibold text-ink transition-transform active:scale-[0.98]"
         >
           <Bot strokeWidth={1.75} className="size-[18px]" />
           AI 비서
@@ -75,17 +75,17 @@ function Sidebar({
               href={href}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] transition-[transform,background-color,color] active:scale-[0.98]",
-                active ? "bg-surface-2 font-semibold text-ink" : "text-ink-3 hover:bg-surface-2/60 hover:text-ink-2",
+                "flex h-11 items-center gap-3 rounded-xl px-3 text-[14px] transition-[transform,background-color,color] active:scale-[0.98]",
+                active ? "card-soft font-semibold text-ink" : "text-ink-3 hover:bg-surface/60 hover:text-ink-2",
               )}
             >
-              <Icon strokeWidth={1.75} className="size-5" />
+              <Icon strokeWidth={1.75} className={cn("size-5", active && "text-brand")} />
               {label}
             </Link>
           );
         })}
       </nav>
-      <div className="flex items-center justify-between border-t border-line px-4 py-3">
+      <div className="flex items-center justify-between px-4 py-3">
         <span className="text-[13px] text-ink-3 tabular-nums">{ready ? formatMD(today) : " "}</span>
         <button
           type="button"
@@ -111,15 +111,15 @@ function Sidebar({
 
 const tabClass = (active: boolean) =>
   cn(
-    "flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[transform,color] active:scale-[0.96]",
-    active ? "text-ink" : "text-ink-3",
+    "group/tab flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[transform,color] active:scale-[0.96]",
+    active ? "text-brand font-semibold" : "text-ink-3",
   );
 
 function BottomTabBar({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
   const moreActive = MORE_NAV.some((n) => isActive(pathname, n.href));
   return (
-    <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface/95 pb-safe backdrop-blur-md md:hidden">
+    <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-[var(--edge)] bg-surface/95 pb-safe shadow-[0_-10px_30px_-18px_rgb(40_58_110/0.35)] backdrop-blur-md md:hidden">
       <ul className="grid grid-cols-5">
         {MOBILE_TABS.map(({ href, short, icon: Icon }) => {
           const active = isActive(pathname, href);
@@ -160,7 +160,7 @@ function MoreSheet({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="md:hidden" aria-describedby="more-desc">
         <div className="px-5 pt-4 pb-[calc(env(safe-area-inset-bottom)+16px)]">
-          <SheetTitle className="text-[19px] font-bold text-ink">전체</SheetTitle>
+          <SheetTitle className="text-[17px] font-bold text-ink">전체</SheetTitle>
           <SheetDescription id="more-desc" className="sr-only">
             주기 · 관리, 여행, 사용 설명서, 설정으로 이동해요
           </SheetDescription>
@@ -176,10 +176,10 @@ function MoreSheet({
                     aria-current={active ? "page" : undefined}
                     className="flex min-h-14 items-center gap-3 px-4 transition-transform active:scale-[0.99]"
                   >
-                    <span className={cn("flex size-9 items-center justify-center rounded-xl", active ? "bg-ink text-background" : "bg-surface-2 text-ink-2")}>
+                    <span className={cn("flex size-9 items-center justify-center rounded-xl", active ? "bg-gradient-brand text-white" : "bg-surface-2 text-ink-2")}>
                       <Icon strokeWidth={1.75} className="size-5" />
                     </span>
-                    <span className="flex-1 text-[16px] font-semibold text-ink">{label}</span>
+                    <span className="flex-1 text-[15px] font-semibold text-ink">{label}</span>
                     {badge ? <span className="rounded-md bg-bad-soft px-2 py-0.5 text-[12px] font-semibold text-bad tabular-nums">{badge}</span> : null}
                     <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
                   </Link>
@@ -198,7 +198,7 @@ function MoreSheet({
                 <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                   <BookOpen strokeWidth={1.75} className="size-5" />
                 </span>
-                <span className="flex-1 text-[16px] font-semibold text-ink">사용 설명서</span>
+                <span className="flex-1 text-[15px] font-semibold text-ink">사용 설명서</span>
                 <span className="text-[13px] text-ink-3">기능 · 활용법</span>
                 <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
               </button>
@@ -215,7 +215,7 @@ function MoreSheet({
                 <span className="flex size-9 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                   <Settings2 strokeWidth={1.75} className="size-5" />
                 </span>
-                <span className="flex-1 text-[16px] font-semibold text-ink">설정</span>
+                <span className="flex-1 text-[15px] font-semibold text-ink">설정</span>
                 <span className="text-[13px] text-ink-3">백업 · AI 상태</span>
                 <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
               </button>
@@ -349,8 +349,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="빠른 기록"
             tabIndex={fabHidden ? -1 : undefined}
             onClick={() => setQuickOpen(true)}
-            className="flex size-12 items-center justify-center rounded-full border border-line bg-surface text-ink transition-transform active:scale-[0.94]"
-            style={{ boxShadow: "0 1px 4px rgb(0 0 0 / 0.08)" }}
+            className="flex size-12 items-center justify-center rounded-full card-soft text-ink transition-transform active:scale-[0.94]"
           >
             <Plus strokeWidth={1.75} className="size-[22px]" />
           </button>
@@ -359,8 +358,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             aria-label="AI 비서"
             tabIndex={fabHidden ? -1 : undefined}
             onClick={() => setAssistantOpen(true)}
-            className="flex h-12 items-center gap-2 rounded-full bg-ink pr-5 pl-4 text-[15px] font-semibold text-background transition-transform active:scale-[0.96]"
-            style={{ boxShadow: "0 2px 8px rgb(0 0 0 / 0.12)" }}
+            className="flex h-12 items-center gap-2 rounded-full bg-gradient-brand pr-5 pl-4 text-[14px] font-semibold text-white shadow-brand transition-transform active:scale-[0.96]"
           >
             <Bot strokeWidth={1.75} className="size-5" />
             AI 비서

@@ -218,7 +218,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           </span>
         </button>
         <Icon strokeWidth={1.75} className="size-4 shrink-0 text-ink-3" />
-        <span className={cn("truncate text-[14px] font-semibold", a.type === "DELETE" ? "text-bad" : "text-ink")}>{actionLabel(a)}</span>
+        <span className={cn("truncate text-[13px] font-semibold", a.type === "DELETE" ? "text-bad" : "text-ink")}>{actionLabel(a)}</span>
         {!draft.include ? (
           <span className="ml-auto shrink-0 text-[12px] text-ink-3">제외됨</span>
         ) : issue ? (
@@ -411,7 +411,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           ) : null}
           {a.type === "SCHEDULE_MILESTONE" ? (
             <>
-              <p className="text-[15px] font-semibold text-ink">{a.title}</p>
+              <p className="text-[14px] font-semibold text-ink">{a.title}</p>
               <div className="grid grid-cols-[1fr_6.5rem] gap-2">
                 {dateField("예약일", a.date, (v) => set({ date: v }))}
                 {timeField(a.time, (v) => set({ time: v }))}

@@ -23,8 +23,8 @@ export function PageHeader({
   return (
     <header className="flex items-start justify-between gap-3 pt-2 md:pt-0">
       <div className="min-w-0">
-        <h1 className="text-[26px] leading-tight font-bold tracking-tight text-ink md:text-[28px]">{title}</h1>
-        {subtitle ? <p className="mt-1 text-[15px] text-ink-3">{subtitle}</p> : null}
+        <h1 className="text-[23px] leading-tight font-bold tracking-tight text-ink md:text-[24px]">{title}</h1>
+        {subtitle ? <p className="mt-1 text-[14px] text-ink-3">{subtitle}</p> : null}
       </div>
       {actions ? <div className="flex shrink-0 items-center gap-1">{actions}</div> : null}
     </header>
@@ -40,7 +40,7 @@ export function Card({
   ...rest
 }: React.HTMLAttributes<HTMLElement> & { as?: "section" | "div" | "article" }) {
   return (
-    <Tag className={cn("rounded-2xl border border-line bg-surface p-4 md:p-5", className)} {...rest}>
+    <Tag className={cn("card-soft rounded-2xl p-4 md:p-5", className)} {...rest}>
       {children}
     </Tag>
   );
@@ -61,8 +61,8 @@ export function CardTitle({
     <div className="mb-3 flex min-h-11 items-center justify-between gap-2">
       <div className="flex min-w-0 items-center gap-2">
         {Icon ? <Icon strokeWidth={1.75} className="size-[18px] shrink-0 text-ink-3" /> : null}
-        <h2 className="truncate text-[17px] font-bold text-ink">{title}</h2>
-        {meta ? <span className="shrink-0 text-sm text-ink-3 tabular-nums">{meta}</span> : null}
+        <h2 className="truncate text-[16px] font-bold text-ink">{title}</h2>
+        {meta ? <span className="shrink-0 text-[13px] text-ink-3 tabular-nums">{meta}</span> : null}
       </div>
       {action}
     </div>
@@ -74,7 +74,7 @@ export function CardTitle({
 export type Tone = "brand" | "good" | "warn" | "bad" | "ink";
 
 const TONE_BG: Record<Tone, string> = {
-  brand: "bg-brand",
+  brand: "bg-gradient-brand",
   good: "bg-good",
   warn: "bg-warn",
   bad: "bg-bad",
@@ -180,13 +180,13 @@ export function FilterChips<T extends string>({
             aria-selected={active}
             onClick={() => onChange(o.value)}
             className={cn(
-              "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[15px] font-medium whitespace-nowrap transition-[transform,background-color,color,border-color] active:scale-[0.98]",
-              active ? "border-ink bg-ink text-background" : "border-line bg-surface text-ink-2 hover:border-ink-3/40",
+              "flex h-11 shrink-0 items-center gap-1.5 rounded-full border px-4 text-[14px] font-medium whitespace-nowrap transition-[transform,background-color,color,border-color] active:scale-[0.98]",
+              active ? "border-transparent bg-gradient-brand text-white shadow-brand" : "border-[var(--edge)] bg-surface text-ink-2 shadow-soft-sm",
             )}
           >
             {o.label}
             {o.count !== undefined ? (
-              <span className={cn("text-[13px] tabular-nums", active ? "text-background/70" : "text-ink-3")}>{o.count}</span>
+              <span className={cn("text-[13px] tabular-nums", active ? "text-white/75" : "text-ink-3")}>{o.count}</span>
             ) : null}
           </button>
         );
@@ -215,8 +215,8 @@ export function EmptyState({
       <div className="mb-3 flex size-12 items-center justify-center rounded-2xl bg-surface-2">
         <Icon strokeWidth={1.75} className="size-6 text-ink-3" />
       </div>
-      <p className="text-[15px] font-semibold text-ink">{title}</p>
-      {description ? <p className="mt-1 max-w-xs text-sm leading-relaxed text-ink-3">{description}</p> : null}
+      <p className="text-[14px] font-semibold text-ink">{title}</p>
+      {description ? <p className="mt-1 max-w-xs text-[13px] leading-relaxed text-ink-3">{description}</p> : null}
       {action ? <div className="mt-4">{action}</div> : null}
     </div>
   );
@@ -224,7 +224,7 @@ export function EmptyState({
 
 export function CardSkeleton({ lines = 3, className }: { lines?: number; className?: string }) {
   return (
-    <div className={cn("rounded-2xl border border-line bg-surface p-4 md:p-5", className)}>
+    <div className={cn("rounded-2xl card-soft p-4 md:p-5", className)}>
       <Skeleton className="mb-4 h-5 w-32 rounded-md" />
       <div className="space-y-3">
         {Array.from({ length: lines }, (_, i) => (
@@ -241,7 +241,7 @@ export function PageSkeleton({ title }: { title: string }) {
       <PageHeader title={title} subtitle={<span className="inline-block h-5" />} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         {Array.from({ length: 4 }, (_, i) => (
-          <div key={i} className="rounded-2xl border border-line bg-surface p-4">
+          <div key={i} className="rounded-2xl card-soft p-4">
             <Skeleton className="mb-3 h-3.5 w-16 rounded" />
             <Skeleton className="h-6 w-24 rounded" />
           </div>
@@ -269,9 +269,9 @@ export function Metric({
   className?: string;
 }) {
   return (
-    <div className={cn("min-w-0 rounded-2xl border border-line bg-surface p-4", className)}>
+    <div className={cn("min-w-0 rounded-2xl card-soft p-4", className)}>
       <p className="truncate text-[13px] text-ink-3">{label}</p>
-      <p className="mt-1 truncate text-lg font-bold text-ink tabular-nums md:text-xl">{value}</p>
+      <p className="mt-1 truncate text-[16px] font-bold text-ink tabular-nums md:text-[18px]">{value}</p>
       {sub ? <p className="mt-0.5 truncate text-[13px] text-ink-3 tabular-nums">{sub}</p> : null}
     </div>
   );

@@ -79,7 +79,7 @@ function MilestoneRow({ m, onSchedule }: { m: Milestone; onSchedule: () => void 
             </span>
           ) : null}
         </div>
-        <p className={cn("mt-0.5 text-[15px] leading-snug font-semibold text-ink", m.done && "line-through")}>{m.title}</p>
+        <p className={cn("mt-0.5 text-[14px] leading-snug font-semibold text-ink", m.done && "line-through")}>{m.title}</p>
         {m.detail || m.memo ? <p className="mt-0.5 text-[13px] text-ink-3">{[m.memo, m.detail].filter(Boolean).join(" · ")}</p> : null}
         {!m.done && m.deadline && m.status === "now" ? (
           <p className="mt-0.5 text-[12px] font-medium text-brand tabular-nums">{formatMD(m.deadline)}까지 · {diffDays(today, m.deadline)}일 남음</p>
@@ -115,7 +115,7 @@ function GrowthRecords({ onAdd }: { onAdd: () => void }) {
   return (
     <div className="mt-4 rounded-xl border border-line p-3">
       <div className="mb-1 flex min-h-11 items-center justify-between gap-2">
-        <h3 className="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+        <h3 className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
           <Ruler strokeWidth={1.75} className="size-4 text-ink-3" />
           성장 기록
         </h3>
@@ -133,7 +133,7 @@ function GrowthRecords({ onAdd }: { onAdd: () => void }) {
           {list.map((r) => (
             <li key={r.id} className="flex min-h-11 items-center gap-3 py-1.5">
               <span className="w-12 shrink-0 text-[13px] text-ink-3 tabular-nums">{formatShort(r.date)}</span>
-              <span className="min-w-0 flex-1 truncate text-[15px] text-ink tabular-nums">
+              <span className="min-w-0 flex-1 truncate text-[14px] text-ink tabular-nums">
                 {[r.heightCm ? `${r.heightCm}cm` : "", r.weightKg ? `${r.weightKg}kg` : ""].filter(Boolean).join(" · ")}
                 {r.note ? <span className="ml-1.5 text-[13px] text-ink-3">{r.note}</span> : null}
               </span>
@@ -195,13 +195,13 @@ function ChildTracker({ onEditChild }: { onEditChild: () => void }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">{pw ? "임신 주수" : "아이 나이"}</p>
-          <p className="mt-0.5 truncate text-[17px] font-bold text-ink tabular-nums">
+          <p className="mt-0.5 truncate text-[16px] font-bold text-ink tabular-nums">
             {pw ? `${pw.week}주 ${pw.day}일` : `D+${diffDays(child.birthDate ?? child.dueDate, today) + 1}`}
           </p>
         </div>
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">{pw ? "출산까지" : "다음 기념일"}</p>
-          <p className="mt-0.5 truncate text-[17px] font-bold text-ink tabular-nums">
+          <p className="mt-0.5 truncate text-[16px] font-bold text-ink tabular-nums">
             {pw
               ? dDay(child.dueDate, today)
               : (() => {
@@ -212,7 +212,7 @@ function ChildTracker({ onEditChild }: { onEditChild: () => void }) {
         </div>
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">챙긴 일정</p>
-          <p className="mt-0.5 truncate text-[17px] font-bold text-ink tabular-nums">
+          <p className="mt-0.5 truncate text-[16px] font-bold text-ink tabular-nums">
             {doneCount}
             <span className="text-[13px] font-medium text-ink-3">/{all.length}</span>
           </p>
@@ -236,7 +236,7 @@ function ChildTracker({ onEditChild }: { onEditChild: () => void }) {
         <FilterChips label="생애주기 단계" options={options} value={stage} onChange={setStage} />
         <p className="mt-2 text-[13px] text-ink-3">{STAGE_META[stage].range} · 기준일 {child.birthDate ? "출생일" : "출산 예정일"}로 자동 계산</p>
         {visible.length === 0 ? (
-          <p className="py-6 text-center text-[14px] text-ink-3">이 단계의 일정은 모두 챙겼어요.</p>
+          <p className="py-6 text-center text-[13px] text-ink-3">이 단계의 일정은 모두 챙겼어요.</p>
         ) : (
           <ol className="mt-1 divide-y divide-line">
             {visible.map((m) => (
@@ -282,15 +282,15 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
   };
 
   return (
-    <article className={cn("min-w-0 rounded-2xl border border-line bg-surface", past && "opacity-70")}>
+    <article className={cn("min-w-0 rounded-2xl card-soft", past && "opacity-70")}>
       <div className="flex gap-3 p-4">
         <div
           className={cn(
             "flex w-16 shrink-0 flex-col items-center justify-center rounded-xl py-2.5",
-            days === 0 ? "bg-ink text-background" : days > 0 && days <= 7 ? "bg-brand-soft text-brand" : "bg-surface-2 text-ink-2",
+            days === 0 ? "bg-gradient-brand text-white" : days > 0 && days <= 7 ? "bg-brand-soft text-brand" : "bg-surface-2 text-ink-2",
           )}
         >
-          <span className="text-[17px] leading-none font-bold tabular-nums">{ongoing ? "진행 중" : dDay(date, today)}</span>
+          <span className="text-[16px] leading-none font-bold tabular-nums">{ongoing ? "진행 중" : dDay(date, today)}</span>
           <span className="mt-1 text-[11px] font-medium tabular-nums opacity-80">{formatMD(date, false)}</span>
         </div>
         <div className="min-w-0 flex-1">
@@ -311,7 +311,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
                   </Pill>
                 ) : null}
               </div>
-              <h3 className="mt-1.5 text-[17px] leading-snug font-bold text-ink">{ev.title}</h3>
+              <h3 className="mt-1.5 text-[16px] leading-snug font-bold text-ink">{ev.title}</h3>
             </div>
             <DetailButton entity="familyEvents" item={ev} className="-mt-1" />
             <Button variant="ghost" size="icon" aria-label={`${ev.title} 수정`} className="-mt-2 -mr-2 text-ink-3" onClick={onEdit}>
@@ -359,16 +359,16 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
           onClick={() => setOpen((v) => !v)}
           className="flex min-h-12 w-full items-center gap-3 px-4 text-left transition-transform active:scale-[0.99]"
         >
-          <span className="text-sm font-medium text-ink-2">준비</span>
+          <span className="text-[13px] font-medium text-ink-2">준비</span>
           {total ? (
             <>
-              <span className={cn("text-sm font-semibold tabular-nums", done === total ? "text-good" : "text-ink-3")}>
+              <span className={cn("text-[13px] font-semibold tabular-nums", done === total ? "text-good" : "text-ink-3")}>
                 {done}/{total}
               </span>
               <ProgressBar value={done / total} tone={done === total ? "good" : "brand"} className="h-1.5 max-w-28 flex-1" label="준비 진행률" />
             </>
           ) : (
-            <span className="text-sm text-ink-3">비어 있음</span>
+            <span className="text-[13px] text-ink-3">비어 있음</span>
           )}
           <ChevronDown strokeWidth={1.75} className={cn("ml-auto size-4 text-ink-3 transition-transform", open && "rotate-180")} />
         </button>
@@ -387,7 +387,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
                     <span className={cn("flex size-5 shrink-0 items-center justify-center rounded-md border-[1.5px] transition-colors", c.done ? "border-brand bg-brand text-white" : "border-input")}>
                       {c.done ? <Check strokeWidth={2.5} className="size-3.5" /> : null}
                     </span>
-                    <span className={cn("text-[15px]", c.done ? "text-ink-3 line-through" : "text-ink")}>{c.text}</span>
+                    <span className={cn("text-[14px]", c.done ? "text-ink-3 line-through" : "text-ink")}>{c.text}</span>
                   </button>
                 </li>
               ))}
@@ -436,7 +436,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
   return (
     <section aria-labelledby="family-events-title" className="space-y-3">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        <h2 id="family-events-title" className="flex items-center gap-2 text-[17px] font-bold text-ink">
+        <h2 id="family-events-title" className="flex items-center gap-2 text-[16px] font-bold text-ink">
           <Gift strokeWidth={1.75} className="size-[18px] text-ink-3" />
           가족 일정 · 경조사
         </h2>
@@ -447,7 +447,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
       </div>
       <FilterChips label="가족 일정 분류" options={options} value={filter} onChange={setFilter} />
       {upcoming.length === 0 ? (
-        <div className="rounded-2xl border border-line bg-surface">
+        <div className="rounded-2xl card-soft">
           <EmptyState
             icon={CalendarDays}
             title="다가오는 가족 일정이 없어요"
@@ -464,7 +464,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
         <div className="space-y-5">
           {[...groups.entries()].map(([month, list]) => (
             <div key={month}>
-              <h3 className="mb-2 text-sm font-semibold text-ink-3 tabular-nums">
+              <h3 className="mb-2 text-[13px] font-semibold text-ink-3 tabular-nums">
                 {month.slice(0, 4)}년 {Number(month.slice(5))}월
               </h3>
               <div className="grid gap-3 lg:grid-cols-2">

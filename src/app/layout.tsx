@@ -1,6 +1,10 @@
 import type { Metadata, Viewport } from "next";
+import { Montserrat } from "next/font/google";
 import { Providers } from "@/components/providers";
 import "./globals.css";
+
+/** 영문 · 숫자용 (한글은 Pretendard로 넘어간다) */
+const montserrat = Montserrat({ subsets: ["latin"], variable: "--font-montserrat", display: "swap" });
 
 export const metadata: Metadata = {
   title: { default: "Life OS", template: "%s · Life OS" },
@@ -20,14 +24,14 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#F7F8FA" },
-    { media: "(prefers-color-scheme: dark)", color: "#0F1013" },
+    { media: "(prefers-color-scheme: light)", color: "#E9EEF3" },
+    { media: "(prefers-color-scheme: dark)", color: "#12151B" },
   ],
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="ko" suppressHydrationWarning>
+    <html lang="ko" suppressHydrationWarning className={montserrat.variable}>
       <head>
         <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
         <link

@@ -70,8 +70,8 @@ function HabitForm({ initial, onDone }: { initial?: Habit; onDone: () => void })
               onClick={() => setTarget(n)}
               className={
                 toNumber(target) === n
-                  ? "h-11 rounded-lg bg-ink text-[15px] font-semibold text-background tabular-nums"
-                  : "h-11 rounded-lg border border-line text-[15px] text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
+                  ? "h-11 rounded-lg bg-gradient-brand text-[14px] font-semibold text-white tabular-nums"
+                  : "h-11 rounded-lg border border-line text-[14px] text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
               }
             >
               {n}

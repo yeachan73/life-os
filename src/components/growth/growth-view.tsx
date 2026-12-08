@@ -78,7 +78,7 @@ function HabitRow({ habit, onEdit }: { habit: Habit; onEdit: () => void }) {
         </button>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <p className="truncate text-[15px] font-semibold text-ink">{habit.title}</p>
+            <p className="truncate text-[14px] font-semibold text-ink">{habit.title}</p>
             <span className="shrink-0 text-[12px] text-ink-3">{HABIT_AREA_LABEL[habit.area]}</span>
           </div>
           <p className="mt-0.5 text-[13px] text-ink-3 tabular-nums">
@@ -94,7 +94,7 @@ function HabitRow({ habit, onEdit }: { habit: Habit; onEdit: () => void }) {
           </p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-[17px] font-bold text-ink tabular-nums">{Math.round(rate * 100)}%</p>
+          <p className="text-[16px] font-bold text-ink tabular-nums">{Math.round(rate * 100)}%</p>
           <p className="text-[11px] text-ink-3">4주 달성률</p>
         </div>
         <DetailButton entity="habits" item={habit} />
@@ -174,14 +174,14 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
   const logs = [...hobby.logs].sort((a, b) => b.date.localeCompare(a.date));
 
   return (
-    <article className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface">
+    <article className="flex min-w-0 flex-col rounded-2xl card-soft">
       <div className="p-4 md:p-5">
         <div className="flex items-start gap-3">
           <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
             <Icon strokeWidth={1.75} className="size-5" />
           </span>
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[17px] font-bold text-ink">{hobby.name}</h3>
+            <h3 className="truncate text-[16px] font-bold text-ink">{hobby.name}</h3>
             <p className={cn("text-[13px] tabular-nums", idle !== null && idle >= 14 ? "font-medium text-warn" : "text-ink-3")}>
               {last ? (idle === 0 ? "오늘 기록" : `마지막 기록 ${idle}일 전`) : "아직 기록이 없어요"}
             </p>
@@ -195,7 +195,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
         <div className="mt-3 grid grid-cols-2 gap-2">
           <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2.5">
             <p className="truncate text-[12px] text-ink-3">{best ? `${meta.logValueLabel} PB` : meta.activeLabel}</p>
-            <p className="mt-0.5 truncate text-[17px] font-bold text-ink tabular-nums">
+            <p className="mt-0.5 truncate text-[16px] font-bold text-ink tabular-nums">
               {best ? (
                 <>
                   {best.value}
@@ -208,7 +208,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
           </div>
           <div className="min-w-0 rounded-xl bg-surface-2 px-3 py-2.5">
             <p className="truncate text-[12px] text-ink-3">올해 {meta.doneLabel}</p>
-            <p className="mt-0.5 truncate text-[17px] font-bold text-ink tabular-nums">{thisYearDone}개</p>
+            <p className="mt-0.5 truncate text-[16px] font-bold text-ink tabular-nums">{thisYearDone}개</p>
           </div>
         </div>
 
@@ -224,7 +224,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
                     className="flex min-h-12 w-full flex-col justify-center rounded-lg px-1 py-1.5 text-left transition-transform hover:bg-surface-2/60 active:scale-[0.99]"
                   >
                     <span className="flex w-full items-baseline justify-between gap-2">
-                      <span className="min-w-0 truncate text-[15px] font-medium text-ink">
+                      <span className="min-w-0 truncate text-[14px] font-medium text-ink">
                         {p.title}
                         {p.subtitle ? <span className="ml-1.5 text-[13px] font-normal text-ink-3">{p.subtitle}</span> : null}
                       </span>
@@ -270,7 +270,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
           type="button"
           aria-expanded={open}
           onClick={() => setOpen((v) => !v)}
-          className="flex min-h-12 w-full items-center justify-between px-4 text-sm font-medium text-ink-2 transition-transform active:scale-[0.99]"
+          className="flex min-h-12 w-full items-center justify-between px-4 text-[13px] font-medium text-ink-2 transition-transform active:scale-[0.99]"
         >
           <span className="tabular-nums">
             최근 기록 {logs.length} · {meta.doneLabel} {done.length}
@@ -284,7 +284,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
                 {logs.slice(0, 6).map((l) => (
                   <li key={l.id} className="flex min-h-10 items-center gap-3 py-1.5">
                     <span className="w-12 shrink-0 text-[13px] text-ink-3 tabular-nums">{formatShort(l.date)}</span>
-                    <span className="min-w-0 flex-1 truncate text-[14px] text-ink">
+                    <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                       {l.value !== undefined ? (
                         <b className="mr-1.5 font-semibold tabular-nums">
                           {l.value}
@@ -312,7 +312,7 @@ function HobbyCard({ hobby, onEdit }: { hobby: Hobby; onEdit: (t: GrowthTarget) 
                         className="flex min-h-11 w-full items-center gap-2 rounded-lg px-1 text-left transition-transform hover:bg-surface-2/60 active:scale-[0.99]"
                       >
                         <Check strokeWidth={2} className="size-4 shrink-0 text-good" />
-                        <span className="min-w-0 flex-1 truncate text-[14px] text-ink">
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink">
                           {p.title}
                           {p.subtitle ? <span className="ml-1.5 text-[13px] text-ink-3">{p.subtitle}</span> : null}
                         </span>
@@ -358,12 +358,12 @@ export function GrowthView() {
       <section aria-labelledby="hobby-title" className="space-y-3">
         <div className="flex min-h-11 items-center gap-2">
           <Sparkles strokeWidth={1.75} className="size-[18px] text-ink-3" />
-          <h2 id="hobby-title" className="text-[17px] font-bold text-ink">
+          <h2 id="hobby-title" className="text-[16px] font-bold text-ink">
             취미 프로젝트 · 로그
           </h2>
         </div>
         {data.hobbies.length === 0 ? (
-          <div className="rounded-2xl border border-line bg-surface">
+          <div className="rounded-2xl card-soft">
             <EmptyState
               icon={Sparkles}
               title="기록할 취미가 없어요"

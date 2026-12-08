@@ -117,7 +117,7 @@ const ROUTINE: { when: string; what: string }[] = [
 function Section({ id, icon: Icon, title, children }: { id: string; icon: LucideIcon; title: string; children: React.ReactNode }) {
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="scroll-mt-2">
-      <h3 id={`${id}-h`} className="flex items-center gap-2 text-[17px] font-bold text-ink">
+      <h3 id={`${id}-h`} className="flex items-center gap-2 text-[16px] font-bold text-ink">
         <Icon strokeWidth={1.75} className="size-5 text-ink-2" />
         {title}
       </h3>
@@ -130,7 +130,7 @@ function Bullets({ items }: { items: React.ReactNode[] }) {
   return (
     <ul className="space-y-1.5">
       {items.map((t, i) => (
-        <li key={i} className="flex gap-2 text-[14px] leading-relaxed text-ink-2">
+        <li key={i} className="flex gap-2 text-[13px] leading-relaxed text-ink-2">
           <span aria-hidden className="mt-[9px] size-1 shrink-0 rounded-full bg-ink-3" />
           <span className="min-w-0">{t}</span>
         </li>
@@ -140,12 +140,12 @@ function Bullets({ items }: { items: React.ReactNode[] }) {
 }
 
 function Box({ children }: { children: React.ReactNode }) {
-  return <div className="rounded-2xl border border-line bg-surface p-4">{children}</div>;
+  return <div className="rounded-2xl card-soft p-4">{children}</div>;
 }
 
 function BoxTitle({ icon: Icon, children }: { icon: LucideIcon; children: React.ReactNode }) {
   return (
-    <p className="mb-2 flex items-center gap-2 text-[15px] font-semibold text-ink">
+    <p className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-ink">
       <Icon strokeWidth={1.75} className="size-[18px] text-ink-2" />
       {children}
     </p>
@@ -176,7 +176,7 @@ export function GuideSheet({
       <SheetContent aria-describedby="guide-desc" className="h-[92dvh] md:h-auto">
         <div data-sheet-drag className="touch-none border-b border-line px-5 pb-3 md:pt-4">
           <div className="flex min-h-11 items-center pr-11">
-            <SheetTitle className="text-[19px] font-bold text-ink">사용 설명서</SheetTitle>
+            <SheetTitle className="text-[17px] font-bold text-ink">사용 설명서</SheetTitle>
           </div>
           <SheetDescription id="guide-desc" className="text-[13px] text-ink-3">
             Life OS로 할 수 있는 일과 덜 손대고 쓰는 방법이에요.
@@ -190,7 +190,7 @@ export function GuideSheet({
                     onClick={() => jump(s.id)}
                     className="flex h-11 items-center transition-transform active:scale-[0.97]"
                   >
-                    <span className="flex h-9 items-center rounded-full border border-line bg-surface px-3.5 text-[13px] font-medium text-ink-2">{s.label}</span>
+                    <span className="flex h-9 items-center rounded-full card-soft px-3.5 text-[13px] font-medium text-ink-2">{s.label}</span>
                   </button>
                 </li>
               ))}
@@ -201,7 +201,7 @@ export function GuideSheet({
         <div ref={scrollRef} className="min-h-0 flex-1 space-y-8 overflow-y-auto px-5 pt-5 pb-[calc(env(safe-area-inset-bottom)+24px)]">
           {/* 1. 시작하기 */}
           <Section id={SECTIONS[0].id} icon={BookOpen} title="Life OS는 이런 앱이에요">
-            <p className="text-[14px] leading-relaxed text-ink-2">
+            <p className="text-[13px] leading-relaxed text-ink-2">
               돈 · 가족 · 건강 루틴 · 반복 관리 · 여행처럼 흩어진 생활 기록을 한곳에 모으고, <b className="font-semibold text-ink">챙겨야 할 때 먼저 알려주는</b> 앱이에요.
               기록은 세 가지 방법 중 편한 걸 쓰면 돼요.
             </p>
@@ -211,12 +211,12 @@ export function GuideSheet({
                 { icon: Plus, t: "+ 빠른 기록", d: "AI 비서 옆 흰 버튼이에요. 결제 문자 붙여넣기, 또는 지출 · 가족 일정 · 주기 완료 · 체크인을 직접 입력해요." },
                 { icon: ChevronRight, t: "각 탭에서 직접", d: "항목을 눌러 고치거나, 탭마다 있는 추가 버튼으로 자세히 입력해요." },
               ].map(({ icon: Icon, t, d }, i) => (
-                <li key={t} className="flex gap-3 rounded-2xl border border-line bg-surface p-3.5">
+                <li key={t} className="flex gap-3 rounded-2xl card-soft p-3.5">
                   <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-ink-2">
                     <Icon strokeWidth={1.75} className="size-[18px]" />
                   </span>
                   <span className="min-w-0">
-                    <span className="block text-[15px] font-semibold text-ink">
+                    <span className="block text-[14px] font-semibold text-ink">
                       <span className="tabular-nums text-ink-3">{i + 1}.</span> {t}
                     </span>
                     <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-3">{d}</span>
@@ -257,7 +257,7 @@ export function GuideSheet({
                         <button
                           type="button"
                           onClick={() => onTryExample(q)}
-                          className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-surface px-3.5 py-2 text-left text-[14px] text-ink-2 transition-transform active:scale-[0.98]"
+                          className="flex min-h-11 w-full items-center gap-2 rounded-xl card-soft px-3.5 py-2 text-left text-[13px] text-ink-2 transition-transform active:scale-[0.98]"
                         >
                           <span className="min-w-0 flex-1">&ldquo;{q}&rdquo;</span>
                           <ArrowUpRight strokeWidth={1.75} className="size-4 shrink-0 text-ink-3" />
@@ -279,7 +279,7 @@ export function GuideSheet({
                   <Box>
                     <div className="mb-2 flex items-center gap-2">
                       <Icon strokeWidth={1.75} className="size-[18px] text-ink-2" />
-                      <span className="text-[15px] font-semibold text-ink">{title}</span>
+                      <span className="text-[14px] font-semibold text-ink">{title}</span>
                       <span className="text-[12px] text-ink-3">{where}</span>
                       <Link
                         href={href}
@@ -299,11 +299,11 @@ export function GuideSheet({
 
           {/* 4. 추천 사용법 */}
           <Section id={SECTIONS[3].id} icon={Lightbulb} title="이렇게 쓰면 가장 편해요">
-            <ol className="divide-y divide-line rounded-2xl border border-line bg-surface">
+            <ol className="divide-y divide-line rounded-2xl card-soft">
               {ROUTINE.map((r) => (
                 <li key={r.when} className="flex gap-3 px-4 py-3">
                   <span className="w-[88px] shrink-0 text-[13px] font-semibold text-ink">{r.when}</span>
-                  <span className="min-w-0 text-[14px] leading-relaxed text-ink-2">{r.what}</span>
+                  <span className="min-w-0 text-[13px] leading-relaxed text-ink-2">{r.what}</span>
                 </li>
               ))}
             </ol>

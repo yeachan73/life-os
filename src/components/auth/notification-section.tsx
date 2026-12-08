@@ -117,13 +117,13 @@ export function NotificationSection() {
 
   return (
     <section className="space-y-2">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold text-ink-2">
+      <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-2">
         <Bell strokeWidth={1.75} className="size-4" />
         알림
       </h3>
       <label className="flex min-h-11 items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-2.5">
         <span className="min-w-0">
-          <span className="block text-[15px] font-medium text-ink">저녁 루틴 알림</span>
+          <span className="block text-[14px] font-medium text-ink">저녁 루틴 알림</span>
           <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-3">{hint}</span>
         </span>
         <Switch checked={on} disabled={busy || support !== "ok"} onCheckedChange={(v) => void toggle(v)} aria-label="저녁 루틴 알림" />

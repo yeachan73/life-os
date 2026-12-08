@@ -42,21 +42,21 @@ function RewardTile({ rp, onEdit }: { rp: RewardProgram; onEdit: () => void }) {
       <button
         type="button"
         onClick={onEdit}
-        className="flex h-full w-full flex-col rounded-xl border border-line bg-surface p-4 text-left transition-transform hover:border-ink-3/30 active:scale-[0.98]"
+        className="flex h-full w-full flex-col rounded-xl card-soft p-4 text-left transition-transform hover:border-ink-3/30 active:scale-[0.98]"
       >
         <span className="flex w-full items-center gap-2">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-ink-2">
             <Icon strokeWidth={1.75} className="size-4" />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] font-semibold text-ink">{rp.name}</span>
+            <span className="block truncate text-[14px] font-semibold text-ink">{rp.name}</span>
             <span className="block text-[12px] text-ink-3">{REWARD_KIND_LABEL[rp.kind]}</span>
           </span>
-          {rp.tier ? <Pill className="bg-ink text-background">{rp.tier}</Pill> : null}
+          {rp.tier ? <Pill className="bg-gradient-brand text-white">{rp.tier}</Pill> : null}
         </span>
-        <span className="mt-3 block text-[24px] leading-none font-bold tracking-tight text-ink tabular-nums">
+        <span className="mt-3 block text-[21px] leading-none font-bold tracking-tight text-ink tabular-nums">
           {formatNumber(rp.balance)}
-          <span className="ml-1 text-[14px] font-medium text-ink-3">{rp.unit}</span>
+          <span className="ml-1 text-[13px] font-medium text-ink-3">{rp.unit}</span>
         </span>
         {hasProgress ? (
           <span className="mt-3 block w-full">

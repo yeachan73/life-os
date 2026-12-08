@@ -121,7 +121,7 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[12px] font-semibold text-ink-3">AI 심층 큐레이션</p>
-          <h2 className="text-[16px] font-bold text-ink">{meta.title}</h2>
+          <h2 className="text-[15px] font-bold text-ink">{meta.title}</h2>
           {!result ? <p className="mt-1 hidden text-[13px] leading-relaxed text-ink-3 md:block">{meta.focus}</p> : !open ? <p className="mt-1 line-clamp-1 text-[13px] text-ink-3 tabular-nums">{result.summary}</p> : null}
         </div>
         {!result && !loading ? (
@@ -154,13 +154,13 @@ export function CurationCard({ domain }: { domain: CurateDomain }) {
         </div>
       ) : open ? (
         <div className={cn("animate-in fade-in-0 space-y-4 px-4 pb-4 duration-150 md:px-5 md:pb-5", loading && "opacity-50")} aria-busy={loading}>
-          <p className="text-[15px] leading-relaxed text-ink tabular-nums">{result.summary}</p>
+          <p className="text-[14px] leading-relaxed text-ink tabular-nums">{result.summary}</p>
           <ol className="grid grid-cols-1 gap-2 md:grid-cols-3">
             {result.priorities.map((p, i) => (
               <li key={i} className="flex min-w-0 gap-2.5 rounded-xl bg-surface-2/60 p-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-ink text-[12px] font-bold text-background tabular-nums">{i + 1}</span>
+                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-gradient-brand text-[12px] font-bold text-white tabular-nums">{i + 1}</span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-semibold text-ink tabular-nums">{p.title}</span>
+                  <span className="block text-[13px] font-semibold text-ink tabular-nums">{p.title}</span>
                   <span className="mt-0.5 block text-[13px] leading-relaxed text-ink-2 tabular-nums">{p.detail}</span>
                 </span>
               </li>

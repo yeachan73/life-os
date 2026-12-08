@@ -62,7 +62,7 @@ function RoutinesCard({ onEdit }: { onEdit: (t: HealthTarget) => void }) {
                           <span className={cn("flex size-6 shrink-0 items-center justify-center rounded-full border-[1.5px] transition-colors", checked ? "border-good bg-good text-white" : "border-input")}>
                             {checked ? <Check strokeWidth={2.5} className="size-3.5" /> : null}
                           </span>
-                          <span className={cn("min-w-0 flex-1 truncate text-[15px] font-medium", checked ? "text-ink-3" : "text-ink")}>
+                          <span className={cn("min-w-0 flex-1 truncate text-[14px] font-medium", checked ? "text-ink-3" : "text-ink")}>
                             {r.name}
                             {r.dose ? <span className="ml-1.5 text-[13px] font-normal text-ink-3">{r.dose}</span> : null}
                           </span>
@@ -113,9 +113,9 @@ function MetricTile({ metric, onRecord }: { metric: HealthMetric; onRecord: () =
           : null;
 
   return (
-    <article className="flex min-w-0 flex-col rounded-xl border border-line bg-surface p-4">
+    <article className="flex min-w-0 flex-col rounded-xl card-soft p-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="truncate text-[15px] font-semibold text-ink">{metric.label}</p>
+        <p className="truncate text-[14px] font-semibold text-ink">{metric.label}</p>
         <span className="flex shrink-0 items-center gap-1">
           <DetailButton entity="healthMetrics" item={metric} />
           {st ? <span className={cn("inline-flex h-6 shrink-0 items-center rounded-md px-2 text-xs font-semibold", st.className)}>{st.label}</span> : null}
@@ -123,9 +123,9 @@ function MetricTile({ metric, onRecord }: { metric: HealthMetric; onRecord: () =
       </div>
       {last ? (
         <>
-          <p className="mt-1 text-2xl font-bold tracking-tight text-ink tabular-nums">
+          <p className="mt-1 text-[21px] font-bold tracking-tight text-ink tabular-nums">
             {last.value}
-            <span className="ml-1 text-sm font-medium text-ink-3">{metric.unit}</span>
+            <span className="ml-1 text-[13px] font-medium text-ink-3">{metric.unit}</span>
           </p>
           <p className="flex items-center gap-1 text-[13px] text-ink-3 tabular-nums">
             {delta !== null && delta !== 0 ? (
@@ -142,7 +142,7 @@ function MetricTile({ metric, onRecord }: { metric: HealthMetric; onRecord: () =
           </p>
         </>
       ) : (
-        <p className="mt-2 text-sm text-ink-3">아직 기록이 없어요</p>
+        <p className="mt-2 text-[13px] text-ink-3">아직 기록이 없어요</p>
       )}
       <div className="mt-4">
         <Sparkline metric={metric} height={56} />
@@ -163,7 +163,7 @@ export function HealthSection() {
     <section aria-labelledby="health-title" className="space-y-3">
       <div className="flex min-h-11 items-center gap-2">
         <HeartPulse strokeWidth={1.75} className="size-[18px] text-ink-3" />
-        <h2 id="health-title" className="text-[17px] font-bold text-ink">
+        <h2 id="health-title" className="text-[16px] font-bold text-ink">
           본인 건강 기록
         </h2>
       </div>

@@ -110,7 +110,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
           }}
           rows={3}
           placeholder={"카드 승인 문자, 기프티콘 문자, 한 줄 메모를 붙여넣으세요.\n이미지는 여기로 끌어다 놓거나 아래에서 올려요."}
-          className="min-h-24 resize-none border-0 bg-transparent text-[15px] shadow-none focus-visible:ring-0"
+          className="min-h-24 resize-none border-0 bg-transparent text-[14px] shadow-none focus-visible:ring-0"
         />
         {image ? (
           <div className="mx-3 mb-2 flex items-center gap-3 rounded-lg bg-surface-2 p-2">
@@ -144,7 +144,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
                 key={ex}
                 type="button"
                 onClick={() => setText(ex)}
-                className="min-h-11 max-w-full truncate rounded-lg border border-line bg-surface px-3 text-left text-[13px] text-ink-2 transition-transform active:scale-[0.98]"
+                className="min-h-11 max-w-full truncate rounded-lg card-soft px-3 text-left text-[13px] text-ink-2 transition-transform active:scale-[0.98]"
               >
                 {ex}
               </button>
@@ -163,7 +163,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
       {result && !loading ? (
         <section aria-label="자동 인식 결과" className="animate-in fade-in-0 space-y-3 duration-150">
           <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[15px] font-bold text-ink">AI가 이렇게 분류했어요</h3>
+            <h3 className="text-[14px] font-bold text-ink">AI가 이렇게 분류했어요</h3>
             <span className="rounded-md bg-surface-2 px-2 py-0.5 text-[12px] font-medium text-ink-3">{result.source === "gemini" ? "Gemini" : "규칙 기반"}</span>
           </div>
           {drafts.length ? (
@@ -195,7 +195,7 @@ export function IngestPanel({ onDone }: { onDone: () => void }) {
               </div>
             </>
           ) : (
-            <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[14px] leading-relaxed text-ink-3">{result.note ?? "알아볼 수 있는 내용이 없어요."}</p>
+            <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-[13px] leading-relaxed text-ink-3">{result.note ?? "알아볼 수 있는 내용이 없어요."}</p>
           )}
           {drafts.length && result.note ? <p className="text-[13px] text-ink-3">{result.note}</p> : null}
         </section>

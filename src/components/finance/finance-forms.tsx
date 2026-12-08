@@ -91,7 +91,7 @@ export function ExpenseForm({ onDone }: { onDone: () => void }) {
               key={a}
               type="button"
               onClick={() => setAmount(toNumber(amount) + a)}
-              className="h-11 rounded-lg border border-line px-3 text-sm text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
+              className="h-11 rounded-lg border border-line px-3 text-[13px] text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
             >
               +{a / 10_000 >= 1 ? `${a / 10_000}만` : `${a / 1000}천`}
             </button>
@@ -511,7 +511,7 @@ function BudgetForm({ onDone }: { onDone: () => void }) {
               key={p}
               type="button"
               onClick={() => setAmount(p)}
-              className="h-11 rounded-lg border border-line text-sm text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
+              className="h-11 rounded-lg border border-line text-[13px] text-ink-2 tabular-nums transition-transform active:scale-[0.98]"
             >
               {p / 10_000}만
             </button>

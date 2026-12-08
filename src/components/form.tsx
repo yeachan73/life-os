@@ -20,7 +20,7 @@ export function Field({
 }) {
   return (
     <div className={cn("space-y-1.5", className)}>
-      <Label htmlFor={htmlFor} className="text-sm font-medium text-ink-2">
+      <Label htmlFor={htmlFor} className="text-[13px] font-medium text-ink-2">
         {label}
       </Label>
       {children}
@@ -64,7 +64,7 @@ export function NumberInput({
         }}
       />
       {suffix ? (
-        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[15px] text-ink-3">{suffix}</span>
+        <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-[14px] text-ink-3">{suffix}</span>
       ) : null}
     </div>
   );
@@ -123,7 +123,7 @@ export function SegmentedControl<T extends string>({
           aria-checked={o.value === value}
           onClick={() => onChange(o.value)}
           className={cn(
-            "h-11 truncate rounded-lg px-2 text-sm font-medium transition-transform active:scale-[0.98]",
+            "h-11 truncate rounded-lg px-2 text-[13px] font-medium transition-transform active:scale-[0.98]",
             o.value === value ? "bg-surface text-ink ring-1 ring-line" : "text-ink-3",
           )}
         >

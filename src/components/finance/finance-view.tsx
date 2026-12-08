@@ -60,7 +60,7 @@ import type { FixedCost, FixedCostCategory, RewardProgram, WishPriority } from "
 function SummaryShell({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: React.ReactNode }) {
   return (
     <Card className="flex min-w-0 flex-col">
-      <p className="mb-2 flex items-center gap-1.5 text-sm font-medium text-ink-3">
+      <p className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-ink-3">
         <Icon strokeWidth={1.75} className="size-4 shrink-0" />
         {label}
       </p>
@@ -77,8 +77,8 @@ function SpendSummaryCard() {
   return (
     <SummaryShell icon={PieChart} label="이번 달 변동 지출">
       <div className="flex items-end justify-between gap-2">
-        <p className="text-[26px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(b.spent)}</p>
-        <p className="shrink-0 text-sm text-ink-3 tabular-nums">/ {formatWonCompact(b.budget)}</p>
+        <p className="text-[23px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(b.spent)}</p>
+        <p className="shrink-0 text-[13px] text-ink-3 tabular-nums">/ {formatWonCompact(b.budget)}</p>
       </div>
       <ProgressBar value={b.ratio} tone={tone} marker={b.monthProgress} className="mt-3 h-2.5" label="예산 사용률" />
       <p className="mt-auto pt-2.5 text-[13px] text-ink-3 tabular-nums">
@@ -102,8 +102,8 @@ function FixedSummaryCard() {
   return (
     <SummaryShell icon={CreditCard} label="월 고정비 총합">
       <div className="flex items-end justify-between gap-2">
-        <p className="text-[26px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(total)}</p>
-        <p className="shrink-0 text-sm text-ink-3 tabular-nums">{active.length}개 항목</p>
+        <p className="text-[23px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(total)}</p>
+        <p className="shrink-0 text-[13px] text-ink-3 tabular-nums">{active.length}개 항목</p>
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1">
         {byCategory.map((row) => (
@@ -125,7 +125,7 @@ function NetWorthSummaryCard() {
   const nw = netWorth(data);
   return (
     <SummaryShell icon={Landmark} label="순자산">
-      <p className="text-[26px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(nw.net)}</p>
+      <p className="text-[23px] leading-none font-bold tracking-tight text-ink tabular-nums">{formatWon(nw.net)}</p>
       {nw.assets > 0 ? (
         <div className="mt-3 flex h-2.5 w-full gap-0.5 overflow-hidden rounded-full" aria-label="총자산 중 순자산 비율" role="img">
           <div className="h-full rounded-l-full bg-brand" style={{ width: `${Math.max(0, Math.min(100, (nw.net / nw.assets) * 100))}%` }} />
@@ -170,12 +170,12 @@ function NetWorthCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
               className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2 text-left transition-transform active:scale-[0.98]"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-medium text-ink">{a.name}</span>
+                <span className="block truncate text-[14px] font-medium text-ink">{a.name}</span>
                 <span className="block truncate text-[13px] text-ink-3">
                   {a.institution} · {ASSET_TYPE_LABEL[a.type]}
                 </span>
               </span>
-              <span className={cn("shrink-0 text-[15px] font-semibold tabular-nums", a.type === "loan" ? "text-bad" : "text-ink")}>
+              <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", a.type === "loan" ? "text-bad" : "text-ink")}>
                 {a.type === "loan" ? "-" : ""}
                 {formatWon(a.amount)}
               </span>
@@ -209,17 +209,17 @@ function BudgetCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
       <div className="grid grid-cols-3 gap-2">
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">남은 예산</p>
-          <p className={cn("mt-0.5 truncate text-[15px] font-bold tabular-nums", b.remaining < 0 ? "text-bad" : "text-ink")}>
+          <p className={cn("mt-0.5 truncate text-[14px] font-bold tabular-nums", b.remaining < 0 ? "text-bad" : "text-ink")}>
             {formatWonCompact(b.remaining)}
           </p>
         </div>
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">하루 권장</p>
-          <p className="mt-0.5 truncate text-[15px] font-bold text-ink tabular-nums">{formatWon(Math.floor(b.dailyAllowance / 100) * 100)}</p>
+          <p className="mt-0.5 truncate text-[14px] font-bold text-ink tabular-nums">{formatWon(Math.floor(b.dailyAllowance / 100) * 100)}</p>
         </div>
         <div className="min-w-0 rounded-xl bg-surface-2 p-3">
           <p className="truncate text-[13px] text-ink-3">월말 예상</p>
-          <p className={cn("mt-0.5 truncate text-[15px] font-bold tabular-nums", b.projected > b.budget ? "text-bad" : "text-ink")}>
+          <p className={cn("mt-0.5 truncate text-[14px] font-bold tabular-nums", b.projected > b.budget ? "text-bad" : "text-ink")}>
             {formatWonCompact(b.projected)}
           </p>
         </div>
@@ -228,9 +228,9 @@ function BudgetCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
         한 달의 {Math.round(b.monthProgress * 100)}%가 지났고, 예산 {formatWon(b.budget)} 중 {Math.round(b.ratio * 100)}%를 썼어요.
       </p>
 
-      <h3 className="mt-5 mb-2 text-sm font-semibold text-ink-2">카테고리별 지출</h3>
+      <h3 className="mt-5 mb-2 text-[13px] font-semibold text-ink-2">카테고리별 지출</h3>
       {breakdown.length === 0 ? (
-        <p className="py-4 text-center text-sm text-ink-3">이번 달 지출 기록이 없어요.</p>
+        <p className="py-4 text-center text-[13px] text-ink-3">이번 달 지출 기록이 없어요.</p>
       ) : (
         <ul className="space-y-2.5">
           {breakdown.slice(0, 6).map((row) => (
@@ -278,13 +278,13 @@ function RecentExpenses({ onAdd }: { onAdd: () => void }) {
               <li key={e.id} className="flex min-h-12 items-center gap-3 py-1.5">
                 <span className="w-10 shrink-0 text-[13px] text-ink-3 tabular-nums">{formatShort(e.date)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] text-ink">{e.title}</span>
+                  <span className="block truncate text-[14px] text-ink">{e.title}</span>
                   <span className="block truncate text-[12px] text-ink-3">
                     {EXPENSE_CATEGORY_LABEL[e.category]}
                     {e.memo ? ` · ${e.memo}` : ""}
                   </span>
                 </span>
-                <span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">-{formatNumber(e.amount)}</span>
+                <span className="shrink-0 text-[14px] font-semibold text-ink tabular-nums">-{formatNumber(e.amount)}</span>
                 <DetailButton compact entity="expenses" item={e} />
                 <Button
                   variant="ghost"
@@ -346,7 +346,7 @@ function FixedCostItem({ s, onEdit }: { s: FixedCost; onEdit: (t: EditTarget) =>
   const renewalSoon = !!renewal && renewal.days >= 0 && renewal.days <= 30;
   const expired = !!renewal && renewal.days < 0;
   return (
-    <li className={cn("flex min-w-0 items-stretch gap-1 rounded-xl border border-line bg-surface", !s.active && "bg-surface-2/50")}>
+    <li className={cn("flex min-w-0 items-stretch gap-1 rounded-xl card-soft", !s.active && "bg-surface-2/50")}>
       <button
         type="button"
         onClick={() => onEdit({ type: "fixed", item: s })}
@@ -358,7 +358,7 @@ function FixedCostItem({ s, onEdit }: { s: FixedCost; onEdit: (t: EditTarget) =>
         <span className="min-w-0 flex-1">
           <span className="flex items-start justify-between gap-3">
             <span className="min-w-0">
-              <span className="block truncate text-[15px] font-semibold text-ink">{s.name}</span>
+              <span className="block truncate text-[14px] font-semibold text-ink">{s.name}</span>
               <span className="block truncate text-[13px] text-ink-3 tabular-nums">
                 {billingText(s)}
                 {s.active && billingDays <= 7 ? (
@@ -368,7 +368,7 @@ function FixedCostItem({ s, onEdit }: { s: FixedCost; onEdit: (t: EditTarget) =>
               </span>
             </span>
             <span className="shrink-0 text-right">
-              <span className="block text-[15px] font-semibold text-ink tabular-nums">
+              <span className="block text-[14px] font-semibold text-ink tabular-nums">
                 {formatWon(s.amount)}
                 <span className="ml-0.5 text-[13px] font-medium text-ink-3">/{s.cycle === "yearly" ? "년" : "월"}</span>
               </span>
@@ -574,7 +574,7 @@ function WishlistCard({ onEdit, onAdd }: { onEdit: (t: EditTarget) => void; onAd
                 className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left transition-transform active:scale-[0.98]"
               >
                 <span className="min-w-0 flex-1">
-                  <span className={cn("block truncate text-[15px] font-medium", w.purchased ? "text-ink-3 line-through" : "text-ink")}>
+                  <span className={cn("block truncate text-[14px] font-medium", w.purchased ? "text-ink-3 line-through" : "text-ink")}>
                     {w.name}
                   </span>
                   <span className="flex min-w-0 items-center gap-1.5 text-[13px] text-ink-3">
@@ -589,7 +589,7 @@ function WishlistCard({ onEdit, onAdd }: { onEdit: (t: EditTarget) => void; onAd
                     {w.memo ? <span className="truncate">{w.memo}</span> : null}
                   </span>
                 </span>
-                <span className={cn("shrink-0 text-[15px] font-semibold tabular-nums", w.purchased ? "text-ink-3" : "text-ink")}>
+                <span className={cn("shrink-0 text-[14px] font-semibold tabular-nums", w.purchased ? "text-ink-3" : "text-ink")}>
                   {formatWon(w.price)}
                 </span>
               </button>
@@ -643,7 +643,7 @@ function CashflowCard() {
                 />
               </span>
               <span className="mt-1.5 block text-[12px] text-ink-3 tabular-nums">{Number(m.month.slice(5))}월</span>
-              <span className={cn("block truncate text-[14px] font-semibold tabular-nums", m.heavy ? "text-warn" : "text-ink")}>
+              <span className={cn("block truncate text-[13px] font-semibold tabular-nums", m.heavy ? "text-warn" : "text-ink")}>
                 {m.total ? formatWonCompact(m.total) : "-"}
               </span>
             </button>
@@ -670,12 +670,12 @@ function CashflowCard() {
                         <Icon strokeWidth={1.75} className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] text-ink">{it.title}</span>
+                        <span className="block truncate text-[14px] text-ink">{it.title}</span>
                         <span className="block text-[12px] text-ink-3 tabular-nums">
                           {CASHFLOW_LABEL[it.source]} · {formatShort(it.date)}
                         </span>
                       </span>
-                      <span className="shrink-0 text-[15px] font-semibold text-ink tabular-nums">{formatWon(it.amount)}</span>
+                      <span className="shrink-0 text-[14px] font-semibold text-ink tabular-nums">{formatWon(it.amount)}</span>
                     </Link>
                   </li>
                 );
@@ -730,7 +730,7 @@ function FinanceTabs({ value, onChange }: { value: FinanceTab; onChange: (t: Fin
               aria-selected={active}
               onClick={() => onChange(t.value)}
               className={cn(
-                "relative flex h-11 items-center justify-center gap-1 truncate rounded-lg px-1 text-[14px] font-medium transition-transform active:scale-[0.98]",
+                "relative flex h-11 items-center justify-center gap-1 truncate rounded-lg px-1 text-[13px] font-medium transition-transform active:scale-[0.98]",
                 active ? "bg-surface text-ink ring-1 ring-line" : "text-ink-3",
               )}
             >

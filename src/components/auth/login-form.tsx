@@ -17,15 +17,15 @@ const MIN_PASSWORD = 8;
 function Brand() {
   return (
     <div className="mb-8 flex flex-col items-center gap-3 text-center">
-      <div className="flex size-12 items-center justify-center rounded-2xl bg-ink text-background">
+      <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-brand text-white">
         <svg viewBox="0 0 24 24" className="size-6" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round">
           <path d="M5 12a7 7 0 1 0 7-7" />
           <path d="M12 9v3l2 2" />
         </svg>
       </div>
       <div>
-        <h1 className="text-[22px] font-bold tracking-tight text-ink">Life OS</h1>
-        <p className="mt-1 text-sm text-ink-3">우리 집 라이프 대시보드</p>
+        <h1 className="text-[20px] font-bold tracking-tight text-ink">Life OS</h1>
+        <p className="mt-1 text-[13px] text-ink-3">우리 집 라이프 대시보드</p>
       </div>
     </div>
   );
@@ -33,7 +33,7 @@ function Brand() {
 
 export function LoginSkeleton() {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-6">
+    <div className="rounded-2xl card-soft p-6">
       <Skeleton className="mx-auto mb-6 size-12 rounded-2xl" />
       <Skeleton className="mb-3 h-11 w-full" />
       <Skeleton className="mb-3 h-11 w-full" />
@@ -45,12 +45,12 @@ export function LoginSkeleton() {
 /** 화이트리스트 밖 계정 — 이미 로그아웃된 상태로 안내만 보여준다 */
 function NotAllowed({ onRetry }: { onRetry: () => void }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-6 text-center">
+    <div className="rounded-2xl card-soft p-6 text-center">
       <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-bad-soft text-bad">
         <ShieldX strokeWidth={1.75} className="size-6" />
       </div>
-      <h2 className="text-lg font-bold text-ink">접근 권한이 없는 계정이에요</h2>
-      <p className="mt-2 text-sm leading-relaxed text-ink-3">
+      <h2 className="text-[16px] font-bold text-ink">접근 권한이 없는 계정이에요</h2>
+      <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
         이 대시보드는 등록된 가족 계정만 쓸 수 있어요. 안전을 위해 방금 로그인한 계정은 로그아웃했어요.
       </p>
       <Button className="mt-6 w-full" variant="outline" onClick={onRetry}>
@@ -77,9 +77,9 @@ export function LoginForm() {
     return (
       <>
         <Brand />
-        <div className="rounded-2xl border border-line bg-surface p-6 text-center">
-          <h2 className="text-base font-bold text-ink">로컬 모드로 실행 중이에요</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-3">
+        <div className="rounded-2xl card-soft p-6 text-center">
+          <h2 className="text-[15px] font-bold text-ink">로컬 모드로 실행 중이에요</h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
             Supabase 환경변수가 없어서 로그인 없이 이 기기에만 저장해요. 배포하려면 <code className="tabular-nums">NEXT_PUBLIC_SUPABASE_URL</code> ·{" "}
             <code>NEXT_PUBLIC_SUPABASE_ANON_KEY</code>를 설정하세요.
           </p>
@@ -157,12 +157,12 @@ export function LoginForm() {
     return (
       <>
         <Brand />
-        <div className="rounded-2xl border border-line bg-surface p-6 text-center">
+        <div className="rounded-2xl card-soft p-6 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-2xl bg-good-soft text-good">
             <MailCheck strokeWidth={1.75} className="size-6" />
           </div>
-          <h2 className="text-lg font-bold text-ink">메일함을 확인해주세요</h2>
-          <p className="mt-2 text-sm leading-relaxed text-ink-3">
+          <h2 className="text-[16px] font-bold text-ink">메일함을 확인해주세요</h2>
+          <p className="mt-2 text-[13px] leading-relaxed text-ink-3">
             <span className="font-medium text-ink">{sentTo.email}</span>
             {sentTo.kind === "magic"
               ? "로 로그인 링크를 보냈어요. 이 브라우저에서 링크를 눌러야 로그인돼요."
@@ -188,8 +188,8 @@ export function LoginForm() {
   return (
     <>
       <Brand />
-      <form onSubmit={submit} className="rounded-2xl border border-line bg-surface p-6">
-        <h2 className="mb-5 text-lg font-bold text-ink">{isSignup ? "회원가입" : "로그인"}</h2>
+      <form onSubmit={submit} className="rounded-2xl card-soft p-6">
+        <h2 className="mb-5 text-[16px] font-bold text-ink">{isSignup ? "회원가입" : "로그인"}</h2>
 
         <div className="space-y-4">
           <div className="space-y-1.5">
@@ -219,7 +219,7 @@ export function LoginForm() {
         </div>
 
         {error && (
-          <p role="alert" className="mt-4 rounded-xl bg-bad-soft px-3 py-2.5 text-sm text-bad">
+          <p role="alert" className="mt-4 rounded-xl bg-bad-soft px-3 py-2.5 text-[13px] text-bad">
             {error}
           </p>
         )}
@@ -242,7 +242,7 @@ export function LoginForm() {
           </>
         )}
 
-        <p className="mt-5 flex items-center justify-center gap-1 text-sm text-ink-3">
+        <p className="mt-5 flex items-center justify-center gap-1 text-[13px] text-ink-3">
           {isSignup ? "이미 계정이 있으신가요?" : "계정이 없으신가요?"}
           <button
             type="button"
