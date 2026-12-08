@@ -172,7 +172,7 @@ export function DetailSheet({ entity, id, open, onOpenChange }: { entity: TopKey
             {spec.label} · 쌓아둔 정보 전체
           </SheetDescription>
         </div>
-        <div className="space-y-5 overflow-y-auto px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 pt-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
           {basics.length ? (
             <section aria-labelledby={`detail-basic-${id}`}>
               <h3 id={`detail-basic-${id}`} className="mb-1.5 text-[13px] font-semibold text-ink-3">

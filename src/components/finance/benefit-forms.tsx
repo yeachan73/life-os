@@ -167,7 +167,7 @@ function GifticonForm({ initial, onDone }: { initial?: Gifticon; onDone: () => v
         onDone();
       }}
     >
-      <div className="grid grid-cols-[8rem_1fr] gap-3">
+      <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-3">
         <Field label="브랜드" htmlFor="gc-brand">
           <Input id="gc-brand" value={brand} onChange={(e) => setBrand(e.target.value)} placeholder="스타벅스" autoFocus={!initial} />
         </Field>

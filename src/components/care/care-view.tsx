@@ -254,7 +254,7 @@ export function CareView() {
           />
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:gap-4 lg:grid-cols-3">
           {list.map((item) => (
             <CareCard
               key={item.id}

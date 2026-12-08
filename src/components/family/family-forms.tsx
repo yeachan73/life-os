@@ -138,7 +138,7 @@ export function FamilyEventForm({
         <Input id="fe-loc" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="선택" />
       </Field>
       {category !== "hospital" ? (
-        <div className="grid grid-cols-[1fr_9rem] gap-3">
+        <div className="grid grid-cols-[minmax(0,1fr)_9rem] gap-3">
           <Field label="선물 · 경조사 메모" htmlFor="fe-gift">
             <Input id="fe-gift" value={giftMemo} onChange={(e) => setGiftMemo(e.target.value)} placeholder="예: 금반지 반 돈" />
           </Field>
@@ -154,7 +154,7 @@ export function FamilyEventForm({
       <Field label="메모" htmlFor="fe-memo">
         <Input id="fe-memo" value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="선택" />
       </Field>
-      <div className="grid gap-2 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <label className="flex min-h-12 cursor-pointer items-center justify-between gap-3 rounded-xl border border-line px-3 py-2">
           <span>
             <span className="block text-[14px] font-medium text-ink">매년 반복</span>

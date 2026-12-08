@@ -467,7 +467,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
               <h3 className="mb-2 text-[13px] font-semibold text-ink-3 tabular-nums">
                 {month.slice(0, 4)}년 {Number(month.slice(5))}월
               </h3>
-              <div className="grid gap-3 lg:grid-cols-2">
+              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
                 {list.map(({ ev, date }) => (
                   <EventCard key={ev.id} ev={ev} date={date} onEdit={() => onEdit(ev)} />
                 ))}
@@ -483,7 +483,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
             <ChevronDown strokeWidth={1.75} className={cn("transition-transform", showPast && "rotate-180")} />
           </Button>
           {showPast ? (
-            <div className="mt-2 grid gap-3 lg:grid-cols-2">
+            <div className="mt-2 grid grid-cols-1 gap-3 lg:grid-cols-2">
               {past.map(({ ev, date }) => (
                 <EventCard key={ev.id} ev={ev} date={date} past onEdit={() => onEdit(ev)} />
               ))}

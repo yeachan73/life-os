@@ -270,7 +270,7 @@ function CompactInbox() {
 
 function InboxSkeleton() {
   return (
-    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
       {[0, 1, 2].map((i) => (
         <div key={i} className={cn("rounded-2xl card-soft p-4 md:p-5", i === 2 && "hidden lg:block")}>
           <Skeleton className="mb-3 h-3.5 w-24 rounded" />
@@ -358,7 +358,7 @@ function FullInbox() {
             </div>
           ) : null}
           {rest.length ? (
-            <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
               {visible.map((s, i) => (
                 <SuggestionCard key={s.key} s={s} primary={i === 0 && conflicts.length === 0} />
               ))}

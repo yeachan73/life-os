@@ -33,7 +33,7 @@ function SampleBanner() {
           <p className="mt-0.5 text-[13px] text-ink-3">둘러본 뒤 빈 상태로 시작하거나, 샘플을 고쳐가며 써도 돼요. 설정에서 언제든 바꿀 수 있어요.</p>
         </div>
       </div>
-      <div className="grid shrink-0 grid-cols-[1fr_auto] gap-2">
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Button
           variant="outline"
           onClick={async () => {
@@ -77,7 +77,7 @@ function GuideWelcome() {
           <p className="mt-0.5 text-[13px] text-ink-3">무엇을 할 수 있는지, 말 한마디로 기록하는 법, 휴대폰 알림 설정까지 정리했어요.</p>
         </div>
       </div>
-      <div className="grid shrink-0 grid-cols-[1fr_auto] gap-2">
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-2">
         <Button onClick={openGuide}>사용 설명서 보기</Button>
         <Button
           variant="ghost"
@@ -350,7 +350,7 @@ export function HomeView() {
       <PageHeader title={greeting(hour)} subtitle={<span className="tabular-nums">{formatMD(today)}</span>} />
       <GuideWelcome />
       <SampleBanner />
-      <div className="grid gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <TodayCard />
           <ProactiveInbox compact />

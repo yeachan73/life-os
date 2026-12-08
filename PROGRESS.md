@@ -670,3 +670,15 @@ UI와 스토어는 `LifeRepository`만 사용하므로 구현체만 바꾸면 �
   - 영문 · 숫자는 Montserrat(next/font/google), 한글은 Pretendard.
   - 다크 모드도 같은 구조(#12151B 바탕 · #1B1F27 카드 · 밝은 그라데이션).
 - CLAUDE.md 디자인 규칙을 새 방향으로 고쳤다(이전 '그라데이션 · 큰 그림자 금지' 규칙 대체).
+
+## v2.16 — 모바일 밀림 · 잘림 근본 수정 (iOS PWA)
+
+원인과 조치:
+- **설정 창 오른쪽 잘림**: `DialogContent`가 열 템플릿 없는 `grid`라 암묵적 `auto` 열이 자식의 최소 내용 폭만큼 커졌다. iOS Safari(WebKit)는 입력칸을 줄일 수 있는 폭으로 보지 않아, 초대 코드 입력 + 버튼 줄이 열을 화면보다 넓히고 카드 전체가 오른쪽에서 잘렸다(Montserrat로 바꾼 뒤 더 넓어져 드러남). Chrome은 입력칸을 줄여서 재현되지 않는다.
+  → 창을 바깥 틀(flex · 넘침 숨김) + 안쪽 스크롤 영역(`grid-cols-1` = `minmax(0,1fr)`, `min-h-0 flex-1 overflow-y-auto`)으로 나눴다. 제목 줄은 스크롤해도 위에 붙고, 닫기 버튼은 바깥 틀에 있어 제자리. 시험: 넓은 줄을 넣으면 예전 구조는 다른 카드까지 423px로 넓어지고(보이는 폭 321px), 새 구조는 321px 유지.
+  → 같은 원인을 앱 전체에서 막았다: 열을 정하지 않은 `grid` 16곳에 `grid-cols-1`, 임의 열 템플릿의 `1fr` 21곳을 `minmax(0,1fr)`로. 초대 코드 칸 `min-w-0 truncate`.
+- **창 위치**: 높이 · 가운데를 상태바 · 홈 표시줄을 뺀 영역 기준으로 (`dialog-safe` 유틸리티). 바텀시트 최대 높이도 상태바를 넘지 않게. 자세히 시트 본문에 빠져 있던 `min-h-0 flex-1` 추가(아래가 잘리던 원인).
+- **홈 제목이 흐려 보임**: 페이지 등장 애니메이션이 `both`라 끝난 뒤에도 transform이 남아 iOS가 페이지를 별도 레이어로 그렸다(글자 흐림 · 안쪽 fixed 기준 변경) → `backwards`. 또 내용이 상태바 바로 8px 아래에서 시작해 iOS 26 상태바 흐림 효과 영역과 겹쳤다 → 위 여백 `--page-top`(상태바 + 20px).
+- **하단 탭 아이콘이 떠 보임**: 탭(56px) 아래에 홈 표시줄 영역 34px를 통째로 비웠다 → `--tabbar-pb: max(safe-bottom − 12px, 8px)`. 떠 있는 버튼 · 본문 아래 여백도 같은 변수(`--tabbar-total`, `--fab-bottom`)에서 계산. 가로 안전 영역(left/right)도 반영.
+- **sticky가 멈추던 문제**: `body { overflow-x: hidden }` + `html { overflow-x: clip }` 조합이면 body가 따로 스크롤 컨테이너가 되어 sticky(자산 탭의 하위 탭 등)가 붙지 않는다 → body 규칙 삭제, html의 `clip`만 보조 방어선으로.
+- 점검 결과 그대로 둔 것: viewport 설정(device-width · initialScale 1 · viewportFit cover) 정상, `100vh` 없음(데스크톱 사이드바 `h-screen` → `h-dvh`), 모바일 입력칸 16px 강제 규칙 이미 있음, 음수 마진은 모두 부모 패딩을 되돌리는 용도.

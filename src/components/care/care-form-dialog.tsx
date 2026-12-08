@@ -99,7 +99,7 @@ function CareForm({
       <Field label="항목 이름" htmlFor="care-name">
         <Input id="care-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 머리 커트" autoFocus={!initial} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="카테고리" htmlFor="care-cat">
           <SelectField id="care-cat" value={category} onChange={setCategory} options={CATEGORY_OPTIONS} />
         </Field>
@@ -132,7 +132,7 @@ function CareForm({
           <p className="text-[14px] font-semibold text-ink">AI 실행 정보</p>
           <p className="mt-0.5 text-[13px] text-ink-3">AI 제안함의 [실행하기]가 이 정보로 예약 문구를 복사하고 링크를 열어요.</p>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="장소 이름" htmlFor="care-place">
             <Input id="care-place" value={placeName} onChange={(e) => setPlaceName(e.target.value)} placeholder="예: 연남 단골 미용실" />
           </Field>

@@ -20,7 +20,7 @@ function Checkbox({
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none [&>svg]:size-4"
+        className="grid grid-cols-1 place-content-center text-current transition-none [&>svg]:size-4"
       >
         <CheckIcon
         />

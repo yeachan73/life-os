@@ -43,7 +43,7 @@ function Sidebar({
   const pathname = usePathname();
   const { ready, today } = useLife();
   return (
-    <aside className="sticky top-0 z-30 hidden h-screen w-60 shrink-0 flex-col self-start bg-transparent md:flex">
+    <aside className="sticky top-0 z-30 hidden h-dvh w-60 shrink-0 flex-col self-start bg-transparent md:flex">
       <div className="flex h-16 items-center gap-2.5 px-5">
         <LogoMark />
         <span className="text-[16px] font-bold tracking-tight text-ink">Life OS</span>
@@ -111,7 +111,7 @@ function Sidebar({
 
 const tabClass = (active: boolean) =>
   cn(
-    "group/tab flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[transform,color] active:scale-[0.96]",
+    "group/tab flex h-[var(--tabbar-h)] w-full flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-[transform,color] active:scale-[0.96]",
     active ? "text-brand font-semibold" : "text-ink-3",
   );
 
@@ -119,7 +119,7 @@ function BottomTabBar({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
   const moreActive = MORE_NAV.some((n) => isActive(pathname, n.href));
   return (
-    <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-[var(--edge)] bg-surface/95 pb-safe shadow-[0_-10px_30px_-18px_rgb(40_58_110/0.35)] backdrop-blur-md md:hidden">
+    <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-[var(--edge)] bg-surface/95 pb-[var(--tabbar-pb)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] shadow-[0_-10px_30px_-18px_rgb(40_58_110/0.35)] backdrop-blur-md md:hidden">
       <ul className="grid grid-cols-5">
         {MOBILE_TABS.map(({ href, short, icon: Icon }) => {
           const active = isActive(pathname, href);
@@ -332,14 +332,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           onGuide={openGuide}
         />
         <main className="min-w-0 flex-1">
-          <div className="mx-auto w-full max-w-6xl px-4 pt-[calc(env(safe-area-inset-top)+8px)] pb-[calc(env(safe-area-inset-bottom)+104px)] md:px-8 md:pt-8 md:pb-16">
+          <div className="mx-auto w-full max-w-6xl pt-[var(--page-top)] pr-[max(1rem,env(safe-area-inset-right))] pb-[calc(var(--fab-bottom)+64px)] pl-[max(1rem,env(safe-area-inset-left))] md:px-8 md:pt-8 md:pb-16">
             {children}
           </div>
         </main>
         {/* 모바일 플로팅 그룹: AI 비서(주, 글자 표시) + 빠른 기록(보조). 아래로 스크롤하면 숨는다 */}
         <div
           className={cn(
-            "fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+68px)] z-30 flex items-center gap-2 transition-[transform,opacity] duration-200 md:hidden",
+            "fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[var(--fab-bottom)] z-30 flex items-center gap-2 transition-[transform,opacity] duration-200 md:hidden",
             fabHidden && "pointer-events-none translate-y-4 opacity-0",
           )}
           aria-hidden={fabHidden || undefined}

@@ -234,7 +234,7 @@ function BudgetCard({ onEdit }: { onEdit: (t: EditTarget) => void }) {
       ) : (
         <ul className="space-y-2.5">
           {breakdown.slice(0, 6).map((row) => (
-            <li key={row.category} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-3">
+            <li key={row.category} className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-3">
               <span className="truncate text-[13px] text-ink-2">{EXPENSE_CATEGORY_LABEL[row.category]}</span>
               <div className="h-2 rounded-full bg-surface-2" title={`${EXPENSE_CATEGORY_LABEL[row.category]} ${formatWon(row.amount)}`}>
                 <div className="h-full rounded-full bg-brand" style={{ width: `${Math.max(2, (row.amount / max) * 100)}%` }} />
@@ -782,7 +782,7 @@ export function FinanceView() {
       <div key={tab} className="animate-page-in space-y-4 md:space-y-5">
         {tab === "summary" ? (
           <>
-            <div className="grid gap-3 md:grid-cols-3 md:gap-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:gap-4">
               <SpendSummaryCard />
               <FixedSummaryCard />
               <NetWorthSummaryCard />

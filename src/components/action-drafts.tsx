@@ -230,7 +230,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           {issue ? <p className="text-[12px] text-warn">{issue}</p> : null}
           {a.type === "ADD_EXPENSE" ? (
             <>
-              <div className="grid grid-cols-[1fr_8.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_8.5rem] gap-2">
                 <Field label="사용처" htmlFor={id("t")}>
                   <Input id={id("t")} value={a.title} onChange={(e) => set({ title: e.target.value })} />
                 </Field>
@@ -274,7 +274,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           ) : null}
           {a.type === "ADD_GIFTICON" ? (
             <>
-              <div className="grid grid-cols-[7.5rem_1fr] gap-2">
+              <div className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-2">
                 <Field label="브랜드" htmlFor={id("b")}>
                   <Input id={id("b")} value={a.brand} onChange={(e) => set({ brand: e.target.value })} />
                 </Field>
@@ -302,7 +302,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
             </>
           ) : null}
           {a.type === "COMPLETE_CYCLE" ? (
-            <div className="grid grid-cols-[1fr_9.5rem] gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] gap-2">
               <Field label="주기 항목" htmlFor={id("ref")} hint={draft.refId === NONE ? `'${a.careName}'와 맞는 항목을 골라주세요` : undefined}>
                 <SelectField
                   id={id("ref")}
@@ -325,7 +325,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
               <Field label="일정" htmlFor={id("t")}>
                 <Input id={id("t")} value={a.title} onChange={(e) => set({ title: e.target.value })} />
               </Field>
-              <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                 {dateField(a.endDate ? "시작일" : "날짜", a.date, (v) => set({ date: v }))}
                 {timeField(a.time, (v) => set({ time: v }))}
               </div>
@@ -344,7 +344,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
             </>
           ) : null}
           {a.type === "CHECK_HABIT" ? (
-            <div className="grid grid-cols-[1fr_9.5rem] gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_9.5rem] gap-2">
               <Field label="습관" htmlFor={id("ref")}>
                 <SelectField
                   id={id("ref")}
@@ -381,7 +381,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
             </Field>
           ) : null}
           {a.type === "SET_CARD_STATUS" ? (
-            <div className="grid grid-cols-[1fr_8rem] gap-2">
+            <div className="grid grid-cols-[minmax(0,1fr)_8rem] gap-2">
               <Field label="카드" htmlFor={id("ref")}>
                 <SelectField
                   id={id("ref")}
@@ -412,7 +412,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           {a.type === "SCHEDULE_MILESTONE" ? (
             <>
               <p className="text-[14px] font-semibold text-ink">{a.title}</p>
-              <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                 {dateField("예약일", a.date, (v) => set({ date: v }))}
                 {timeField(a.time, (v) => set({ time: v }))}
               </div>
@@ -422,7 +422,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
           {a.type === "ADD_SCHEDULE" || a.type === "ADD_EXPENSE" || a.type === "ADD_GIFTICON" ? <ExtrasEditor idPrefix={id("ex")} value={a.extras} onChange={(v) => set({ extras: v })} /> : null}
           {a.type === "ADD_HOBBY_SESSION" ? (
             <>
-              <div className="grid grid-cols-[8rem_1fr] gap-2">
+              <div className="grid grid-cols-[8rem_minmax(0,1fr)] gap-2">
                 <Field label="취미" htmlFor={id("ref")}>
                   <SelectField
                     id={id("ref")}
@@ -441,7 +441,7 @@ export function DraftCard({ draft, onChange }: { draft: Draft; onChange: (d: Dra
                   <Input id={id("t")} value={a.title} onChange={(e) => set({ title: e.target.value })} />
                 </Field>
               </div>
-              <div className="grid grid-cols-[1fr_6.5rem] gap-2">
+              <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] gap-2">
                 {dateField("날짜", a.date, (v) => set({ date: v }))}
                 {timeField(a.time, (v) => set({ time: v }))}
               </div>

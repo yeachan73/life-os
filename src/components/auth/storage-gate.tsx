@@ -20,7 +20,7 @@ export function StorageGate({ children }: { children: React.ReactNode }) {
         <h1 className="text-[16px] font-bold text-ink">데이터를 불러오지 못했어요</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-ink-3">{loadError}</p>
         <p className="mt-2 text-[12px] text-ink-3">기존 데이터를 지키기 위해 저장을 멈췄어요.</p>
-        <div className="mt-6 grid gap-2">
+        <div className="mt-6 grid grid-cols-1 gap-2">
           <Button onClick={() => window.location.reload()}>
             <RefreshCw strokeWidth={1.75} />
             다시 시도

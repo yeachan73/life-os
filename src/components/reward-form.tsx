@@ -99,7 +99,7 @@ function RewardForm({ initial, group, onDone }: { initial?: RewardProgram; group
           </Field>
         ) : null}
       </div>
-      <div className="grid grid-cols-[1fr_6rem] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
         <Field label="보유량" htmlFor="rw-bal">
           <NumberInput id="rw-bal" value={balance} onChange={setBalance} />
         </Field>
@@ -114,7 +114,7 @@ function RewardForm({ initial, group, onDone }: { initial?: RewardProgram; group
           <Field label="실적 이름" htmlFor="rw-plabel">
             <Input id="rw-plabel" value={progressLabel} onChange={(e) => setProgressLabel(e.target.value)} placeholder="예: 다이아몬드 유지" />
           </Field>
-          <div className="grid grid-cols-[1fr_1fr_5rem] gap-2">
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_5rem] gap-2">
             <Field label="현재" htmlFor="rw-pcur">
               <NumberInput id="rw-pcur" value={progressCurrent} onChange={setProgressCurrent} />
             </Field>

@@ -60,7 +60,7 @@ function DialogContent({
   // 모바일 키보드가 올라오면 가운데 정렬 대신 위쪽에 붙이고 보이는 높이만큼만 써서 입력칸이 가려지지 않게
   const inset = useKeyboardInset()
   const style = inset
-    ? { ...props.style, top: "max(env(safe-area-inset-top), 12px)", translate: "-50% 0", maxHeight: `calc(100dvh - ${inset}px - 24px)` }
+    ? { ...props.style, top: "max(var(--safe-top), 12px)", translate: "-50% 0", maxHeight: `calc(100dvh - ${inset}px - 24px)` }
     : props.style
   return (
     <DialogPortal>
@@ -68,7 +68,8 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] overflow-y-auto gap-4 rounded-2xl bg-popover p-5 text-[14px] text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          // 바깥: 화면 안전 영역에 맞춘 틀(스크롤 없음) / 안쪽: 스크롤 영역. 닫기 버튼은 바깥에 있어 스크롤해도 제자리
+          "dialog-safe fixed left-1/2 z-50 flex w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-popover text-[14px] text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
           className
         )}
         {...props}
@@ -81,12 +82,19 @@ function DialogContent({
           ;(e.currentTarget as HTMLElement | null)?.focus?.()
         }}
       >
-        {children}
+        {/* grid-cols-1 = minmax(0,1fr): 긴 이메일 · 입력칸 · 버튼 줄이 열 너비를 키워 오른쪽이 잘리는 일을 막는다.
+            제목 줄은 스크롤해도 위에 붙어 있다 */}
+        <div
+          data-slot="dialog-body"
+          className="grid min-h-0 flex-1 grid-cols-1 gap-4 overflow-x-hidden overflow-y-auto overscroll-contain p-5 [&>[data-slot=dialog-header]]:sticky [&>[data-slot=dialog-header]]:-top-5 [&>[data-slot=dialog-header]]:z-10 [&>[data-slot=dialog-header]]:-mx-5 [&>[data-slot=dialog-header]]:-mt-5 [&>[data-slot=dialog-header]]:bg-popover [&>[data-slot=dialog-header]]:px-5 [&>[data-slot=dialog-header]]:pt-5 [&>[data-slot=dialog-header]]:pr-14 [&>[data-slot=dialog-header]]:pb-2"
+        >
+          {children}
+        </div>
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-1.5 right-1.5 text-ink-3"
+              className="absolute top-1.5 right-1.5 z-20 text-ink-3"
               size="icon-sm"
             >
               <XIcon

@@ -122,7 +122,7 @@ function ProposalBlock({ msg, onUpdate }: { msg: Message; onUpdate: (m: Message)
       <div className="mt-3 space-y-2">
         <p className="text-[12px] font-semibold text-ink-3">{hasDelete ? "삭제는 확인 후 반영해요" : "확인이 필요해요 · 고친 뒤 반영할 수 있어요"}</p>
         <DraftList drafts={drafts} onChange={(next) => onUpdate({ ...msg, drafts: next })} />
-        <div className="grid grid-cols-[auto_1fr] gap-2">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-2">
           <Button variant="ghost" className="text-ink-3" onClick={() => onUpdate({ ...msg, resolved: "dismissed" })}>
             넘어가기
           </Button>

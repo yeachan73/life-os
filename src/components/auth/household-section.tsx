@@ -150,7 +150,7 @@ export function HouseholdSection() {
           <div className="space-y-1.5">
             <span className="text-[12px] font-medium text-ink-3">초대 코드</span>
             <div className="flex items-center gap-2">
-              <span className="flex h-11 flex-1 items-center rounded-xl bg-surface-2 px-3 font-mono text-[14px] font-semibold tracking-[0.2em] text-ink tabular-nums">
+              <span className="flex h-11 min-w-0 flex-1 items-center truncate rounded-xl bg-surface-2 px-3 font-mono text-[14px] font-semibold tracking-[0.2em] text-ink tabular-nums">
                 {info.invite_code}
               </span>
               <Button variant="outline" className="h-11" onClick={() => void copyCode()}>

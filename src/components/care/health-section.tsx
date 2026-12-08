@@ -167,7 +167,7 @@ export function HealthSection() {
           본인 건강 기록
         </h2>
       </div>
-      <div className="grid gap-4 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="lg:col-span-2">
           <RoutinesCard onEdit={setTarget} />
         </div>
@@ -185,7 +185,7 @@ export function HealthSection() {
           {data.healthMetrics.length === 0 ? (
             <EmptyState icon={Activity} title="기록된 수치가 없어요" description="혈압, 혈당, 체중처럼 꾸준히 볼 지표를 추가해보세요." />
           ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {data.healthMetrics.map((m) => (
                 <MetricTile key={m.id} metric={m} onRecord={() => setTarget({ type: "record", metric: m })} />
               ))}

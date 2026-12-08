@@ -112,7 +112,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="radiogroup"
       aria-label={label}
-      className="grid gap-1 rounded-xl bg-surface-2 p-1"
+      className="grid grid-cols-1 gap-1 rounded-xl bg-surface-2 p-1"
       style={{ gridTemplateColumns: `repeat(${options.length}, minmax(0, 1fr))` }}
     >
       {options.map((o) => (
