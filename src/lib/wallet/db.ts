@@ -47,33 +47,46 @@ export async function saveWalletLink(
 export class DocError extends Error {}
 
 /**
- * 공간 문서(household_state)의 rewards[]를 고쳐 저장한다. 다른 기기가 그 사이 저장했으면 다시 읽어 최대 3번.
+ * 공간 문서(household_state) 전체를 고쳐 저장한다. 다른 기기가 그 사이 저장했으면 다시 읽어 최대 3번.
  * 앱이 열려 있는 기기는 화면에 돌아올 때 새 문서를 불러온다.
  * edit가 null을 돌려주면 바꿀 것이 없다는 뜻 — 저장하지 않는다.
  */
-export async function editRewards<T>(
+export async function editDoc<T>(
   sb: SupabaseClient,
   secret: string,
   household: string | null,
-  edit: (rewards: RewardProgram[]) => { rewards: RewardProgram[]; result: T } | null,
+  edit: (data: Record<string, unknown>) => { data: Record<string, unknown>; result: T } | null,
 ): Promise<T | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     const { data, error } = await sb.rpc("wallet_doc_get", { p_secret: secret, p_household: household });
     if (error) throw new DocError(error.message.includes("forbidden") ? "forbidden" : `wallet_doc_get: ${error.message}`);
     const row = (data as { household_id: string; data: Record<string, unknown>; updated_at: string }[] | null)?.[0];
-    if (!row || !Array.isArray(row.data?.rewards)) throw new DocError("no-doc");
-    const out = edit(row.data.rewards as RewardProgram[]);
+    if (!row || !row.data || typeof row.data !== "object" || !Array.isArray(row.data.rewards)) throw new DocError("no-doc");
+    const out = edit(row.data);
     if (!out) return null;
     const { data: at, error: putError } = await sb.rpc("wallet_doc_put", {
       p_secret: secret,
       p_household: row.household_id,
-      p_data: { ...row.data, rewards: out.rewards },
+      p_data: out.data,
       p_version: row.updated_at,
     });
     if (putError) throw new DocError(`wallet_doc_put: ${putError.message}`);
     if (at) return out.result;
   }
   throw new DocError("conflict");
+}
+
+/** 문서의 rewards[]만 고친다 */
+export function editRewards<T>(
+  sb: SupabaseClient,
+  secret: string,
+  household: string | null,
+  edit: (rewards: RewardProgram[]) => { rewards: RewardProgram[]; result: T } | null,
+): Promise<T | null> {
+  return editDoc(sb, secret, household, (data) => {
+    const out = edit(data.rewards as RewardProgram[]);
+    return out ? { data: { ...data, rewards: out.rewards }, result: out.result } : null;
+  });
 }
 
 /** 카드 한 장을 문서에 반영 (단축어 · 크론) */

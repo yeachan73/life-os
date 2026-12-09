@@ -2,7 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MilestoneState, Profile, Suggestion } from "@/types";
+import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MailLogEntry, MilestoneState, Profile, Suggestion } from "@/types";
+import { undoMail } from "@/lib/mail/apply";
 import { createEmptyData, createSeedData, getRepository, parseAppData, readLocalData } from "@/lib/storage";
 import { LoadError, SaveConflictError } from "@/lib/repository";
 import { addDays, todayISO } from "@/lib/date";
@@ -82,6 +83,11 @@ interface LifeStore {
   unhideSuggestion: (key: string) => void;
   hiddenSuggestions: HiddenSuggestion[];
   unhideAll: () => void;
+  /* 메일 연동 */
+  /** 메일 기록 한 건의 상태 변경 (확인 완료 등) */
+  setMailStatus: (id: string, status: MailLogEntry["status"]) => void;
+  /** 메일로 반영한 내용을 되돌린다 */
+  undoMailEntry: (id: string) => boolean;
   /* 데이터 관리 */
   hideSampleBanner: () => void;
   resetToSample: () => Promise<void>;
@@ -493,6 +499,25 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
 
   const unhideAll = useCallback(() => setInbox(() => ({ dismissed: {}, snoozedUntil: {} })), [setInbox]);
 
+  const setMailStatus = useCallback(
+    (id: string, status: MailLogEntry["status"]) =>
+      update((d) => ({ ...d, mailLog: (d.mailLog ?? []).map((m) => (m.id === id ? { ...m, status } : m)) })),
+    [update],
+  );
+
+  const undoMailEntry = useCallback(
+    (id: string) => {
+      const entry = dataRef.current.mailLog?.find((m) => m.id === id);
+      if (!entry?.undo?.length) return false;
+      update((d) => ({
+        ...undoMail(d, entry.undo!),
+        mailLog: (d.mailLog ?? []).map((m) => (m.id === id ? { ...m, status: "undone" as const, undo: undefined } : m)),
+      }));
+      return true;
+    },
+    [update],
+  );
+
   const hideSampleBanner = useCallback(() => update((d) => ({ ...d, meta: { ...d.meta, sampleBannerHidden: true } })), [update]);
 
   const replaceAll = useCallback(
@@ -570,6 +595,8 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       unhideSuggestion,
       hiddenSuggestions,
       unhideAll,
+      setMailStatus,
+      undoMailEntry,
       hideSampleBanner,
       resetToSample,
       resetToEmpty,
@@ -611,6 +638,8 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       unhideSuggestion,
       hiddenSuggestions,
       unhideAll,
+      setMailStatus,
+      undoMailEntry,
       hideSampleBanner,
       resetToSample,
       resetToEmpty,

@@ -1,10 +1,10 @@
-import { timingSafeEqual } from "node:crypto";
 import { envModel, isGeminiConfigured } from "@/lib/ai/gemini-core";
 import { resolveModel } from "@/lib/ai/models";
 import { requireApiUser } from "@/lib/supabase/api-guard";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { summarizeCard, type WalletCard, type WalletImportResponse } from "@/lib/wallet/card";
+import { bearerSecret } from "@/lib/wallet/auth";
 import { anonClient, applyToDoc, DocError, saveWalletLink } from "@/lib/wallet/db";
 import { readCardImage } from "@/lib/wallet/image";
 import { parsePkpass, sniff, type WalletLink } from "@/lib/wallet/pkpass";
@@ -14,16 +14,6 @@ export const maxDuration = 60;
 /** Vercel 요청 본문 한도(4.5MB) 안쪽 */
 const MAX_BYTES = 4_400_000;
 const MIME = { png: "image/png", jpeg: "image/jpeg", webp: "image/webp", heic: "image/heic" } as const;
-
-/** iOS 단축어: Authorization: Bearer WALLET_IMPORT_SECRET */
-function shortcutSecret(request: Request): string | null | "bad" {
-  const header = request.headers.get("authorization");
-  if (!header?.startsWith("Bearer ")) return null;
-  const given = Buffer.from(header.slice(7).trim());
-  const secret = process.env.WALLET_IMPORT_SECRET ?? "";
-  const want = Buffer.from(secret);
-  return secret.length >= 24 && given.length === want.length && timingSafeEqual(given, want) ? secret : "bad";
-}
 
 /** 단축어 알림 배너용 짧은 문장 */
 const plain = (text: string, status = 200) =>
@@ -59,7 +49,7 @@ async function readUpload(request: Request): Promise<Uint8Array | "too-big" | nu
  * 응답: 단축어는 알림용 한 줄 text/plain, 웹은 JSON(WalletImportResponse — 저장은 화면에서).
  */
 export async function POST(request: Request) {
-  const secret = shortcutSecret(request);
+  const secret = bearerSecret(request);
   if (secret === "bad") return plain("연동 키가 맞지 않아요. 단축어의 Bearer 값을 확인해주세요.", 401);
   const shortcut = secret !== null;
   const fail = (message: string, status: number) => (shortcut ? plain(message, status) : Response.json({ error: message }, { status }));

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardTitle, Page, PageHeader, PageSkeleton, ProgressBar } from "@/components/common";
 import { CompleteTodayButton } from "@/components/care/care-shared";
 import { ProactiveInbox } from "@/components/home/proactive-inbox";
+import { MailFeed } from "@/components/mail/mail-feed";
 import { useShellActions } from "@/components/shell-actions";
 import { markGuideSeen, useGuideSeen } from "@/lib/guide-seen";
 import { agendaWithin, type TimelineSource } from "@/lib/cross-domain";
@@ -353,6 +354,7 @@ export function HomeView() {
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <TodayCard />
+          <MailFeed />
           <ProactiveInbox compact />
         </div>
         <div className="space-y-4">

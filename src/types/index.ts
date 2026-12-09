@@ -509,6 +509,36 @@ export interface InboxState {
   snoozedUntil: Record<string, ISODate>;
 }
 
+/* ───────────────────────── 메일 연동 (Gmail → /api/mail/ingest) ───────────────────────── */
+
+/** 메일 반영 되돌리기 정보: 최상위 목록의 항목 하나 (before가 null이면 새로 만든 항목) */
+export interface MailUndo {
+  key: string;
+  id: ID;
+  before: unknown | null;
+}
+
+/** 메일 한 통을 처리한 기록 */
+export interface MailLogEntry {
+  /** Gmail 메시지 id (중복 처리 방지) */
+  id: string;
+  /** 처리한 시각 (ISO) */
+  at: string;
+  /** 메일을 받은 시각 (ISO) */
+  receivedAt?: string;
+  from: string;
+  subject: string;
+  /** 한 줄 요약 (예: "힐튼 도쿄 예약 확정") */
+  summary: string;
+  /** applied: 자동 반영 · review: 확인 필요 · skipped: 반영할 내용 없음 · undone: 되돌림 · done: 확인 완료 */
+  status: "applied" | "review" | "skipped" | "undone" | "done";
+  /** 반영한 내용 (예: "숙소 추가 · 힐튼 도쿄 (2027-01-10)") */
+  lines: string[];
+  /** 자동으로 넣지 못해 확인이 필요한 액션 (IngestAction) */
+  pending?: unknown[];
+  undo?: MailUndo[];
+}
+
 /** AI 연결 상태: Gemini 정상 / 키 없음(규칙 기반) / Gemini 호출 실패(규칙 기반 폴백) */
 export type AiStatus = "gemini" | "no-key" | "gemini-error";
 
@@ -571,4 +601,6 @@ export interface AppData {
   hobbies: Hobby[];
   /* 제안함 */
   inbox: InboxState;
+  /* 메일 연동 기록 (최근 40건) */
+  mailLog?: MailLogEntry[];
 }

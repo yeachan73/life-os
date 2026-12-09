@@ -14,6 +14,8 @@ export interface ParsedPass {
   link?: WalletLink;
   organizationName?: string;
   description?: string;
+  /** 패스 종류: storeCard(멤버십) · boardingPass(탑승권) · eventTicket · coupon · generic */
+  style?: (typeof STYLES)[number];
 }
 
 interface PassField {
@@ -68,7 +70,8 @@ export async function parsePkpass(data: ArrayBuffer | Uint8Array): Promise<Parse
   const strings = lproj ? parseStrings(await lproj.async("uint8array")) : {};
   const tr = (v: unknown) => (typeof v === "string" ? (strings[v] ?? v) : typeof v === "number" ? String(v) : "");
 
-  const style = STYLES.map((s) => pass[s]).find((s) => s && typeof s === "object") as Record<string, unknown> | undefined;
+  const styleName = STYLES.find((s) => pass[s] && typeof pass[s] === "object");
+  const style = styleName ? (pass[styleName] as Record<string, unknown>) : undefined;
   const fields: { key: string; label: string; value: string; back: boolean }[] = [];
   for (const sec of SECTIONS) {
     const list = style?.[sec];
@@ -117,7 +120,7 @@ export async function parsePkpass(data: ArrayBuffer | Uint8Array): Promise<Parse
     typeof pass.webServiceURL === "string" && /^https:\/\//.test(pass.webServiceURL) && typeof pass.authenticationToken === "string" && card.walletKey
       ? { webServiceURL: pass.webServiceURL.replace(/\/+$/, ""), authenticationToken: pass.authenticationToken, passTypeIdentifier, serialNumber }
       : undefined;
-  return { card, link, organizationName: org, description };
+  return { card, link, organizationName: org, description, style: styleName };
 }
 
 /** 파일 앞부분으로 종류 판별 */

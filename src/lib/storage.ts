@@ -732,6 +732,7 @@ function normalize(v: Obj): AppData {
     habits: arr(v.habits),
     hobbies: arr(v.hobbies),
     inbox: { dismissed: isObj(inbox.dismissed) ? inbox.dismissed : {}, snoozedUntil: isObj(inbox.snoozedUntil) ? inbox.snoozedUntil : {} },
+    ...(Array.isArray(v.mailLog) ? { mailLog: v.mailLog as AppData["mailLog"] } : {}),
   };
 }
 

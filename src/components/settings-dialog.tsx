@@ -14,6 +14,7 @@ import { Switch } from "@/components/ui/switch";
 import { AccountSection } from "@/components/auth/account-section";
 import { HouseholdSection } from "@/components/auth/household-section";
 import { NotificationSection } from "@/components/auth/notification-section";
+import { MailSection } from "@/components/mail/mail-section";
 import { useShellActions } from "@/components/shell-actions";
 import { formatMD } from "@/lib/date";
 import { cn } from "@/lib/utils";
@@ -291,6 +292,7 @@ export function SettingsDialog({
         <AccountSection />
         <HouseholdSection />
         <NotificationSection />
+        <MailSection />
 
         <section className="space-y-2">
           <h3 className="text-[13px] font-semibold text-ink-2">화면 모드</h3>
