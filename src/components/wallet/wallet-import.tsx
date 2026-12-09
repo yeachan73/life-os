@@ -70,11 +70,17 @@ export function WalletImportButton({ lastSyncedAt }: { lastSyncedAt?: string }) 
         ref={input}
         type="file"
         className="hidden"
-        accept=".pkpass,application/vnd.apple.pkpass,image/png,image/jpeg,image/webp,image/heic,image/heif"
+        // accept를 두지 않는다: iOS Safari는 accept에 .pkpass가 있어도 파일 앱에서 .pkpass를 회색(선택 불가)으로 막는다.
+        // 종류는 아래와 서버(파일 앞부분 바이트)에서 확인한다.
         onChange={(e) => {
           const f = e.target.files?.[0];
           e.target.value = "";
-          if (f) void upload(f);
+          if (!f) return;
+          if (!/\.(pkpass|png|jpe?g|webp|heic|heif)$/i.test(f.name) && !f.type.startsWith("image/") && f.type !== "application/vnd.apple.pkpass") {
+            toast.error("애플 월렛 .pkpass 파일이나 카드 이미지(PNG · JPG · WEBP · HEIC)를 골라주세요.");
+            return;
+          }
+          void upload(f);
         }}
       />
       <button
