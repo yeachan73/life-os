@@ -733,3 +733,46 @@ UI와 스토어는 `LifeRepository`만 사용하므로 구현체만 바꾸면 �
 - 페이지 8개 × 320 · 375 · 390px: 375 · 390에서 어절 중간 끊김 0. 괄호가 두 줄에 걸치는 곳은 일정 탭 125px 제목 열의 긴 괄호(한 줄에 다 안 들어감)뿐이며, 새 줄에서 시작해 띄어쓰기에서만 나뉜다. 320px의 일부 끊김(`정기검진`, `미래여성병원`)은 이번 변경과 무관한 좁은 열 문제로 기존과 같음.
 - 이미지: 무거운 노이즈 PNG 12장 선택 → 10장만 첨부 · 1장 빼기 → 9장 전송, 요청 약 2MB(`images` 9개, `image` 없음), 보낸 말풍선에 9장 격자.
 - 아이콘: 보관해 둔 구슬 아이콘 이미지로 교체(앱 아이콘 192 · 512 · maskable, apple-icon, favicon.ico). 예전 SVG 아이콘 2개 삭제, 매니페스트에서 SVG 항목 제거. 앱 이름 · 색은 그대로.
+
+## v2.20 — 호텔 · 항공 멤버십 패스 연동 (애플 월렛 .pkpass · QR 카드 이미지)
+
+### 힐튼 .pkpass 구조 (실제 파일 `Attachment-1.pkpass` 분석)
+- ZIP 안: `pass.json`, `manifest.json`, `signature`, `en.lproj/pass.strings`, 아이콘 · 로고 · 띠 이미지.
+- `storeCard.headerFields`: `tier`=Diamond, `points`="318,036"(쉼표 문자열). `secondaryFields`: `member`=회원 이름, `number`=회원번호. 라벨은 `tier_lproj`처럼 지역화 키 → `pass.strings`로 풀어야 "Status" · "Points".
+- `webServiceURL`(https://hms.hiltonapi.com/hms/pb) · `authenticationToken` · `passTypeIdentifier`(pass.com.hilton.hhonors) · `serialNumber` 모두 있음 → PassKit 규격으로 최신 패스 조회 가능 (실제로 200 + 새 .pkpass 확인).
+- **바코드(barcodes) 없음** → 힐튼은 QR 표시 대상이 아니다(회원번호만).
+
+### 데이터 구조 결정
+- 멤버십 자체는 지금처럼 공간 문서(`household_state.data.rewards[]`)에 둔다. `RewardProgram`에 `memberNumber` · `memberName` · `qrPayload` · `qrFormat` · `walletKey`(passTypeIdentifier/serialNumber) · `lastSyncedAt` · `syncSource` 추가.
+- 자동 갱신용 토큰은 브라우저 문서에 두지 않고 새 표 `wallet_passes`(`supabase/wallet.sql`)에만. anon · authenticated 직접 접근 차단, security definer 함수로만(`wallet_pass_save` · `wallet_doc_get/put` · `wallet_sync_due` · `wallet_sync_mark`). 요청에 있던 컬럼(`qr_payload`, `wallet_web_service_url`, `wallet_auth_token`, `wallet_pass_type_id`, `wallet_serial_number`, `last_synced_at`)은 이 표에 있다. 별도 멤버십 표를 만들지 않은 이유: 앱 전체가 문서 1행 구조라 표를 따로 두면 화면 · AI · 백업이 두 곳을 봐야 한다.
+- 서비스 롤 키 없이 기존 푸시와 같은 방식(비밀값을 받는 DB 함수)으로 로그인 없는 서버 작업을 한다.
+
+### `POST /api/wallet/import`
+- 입력: multipart `file` 칸 또는 파일 원본 본문. 앞부분 바이트로 .pkpass(ZIP) · PNG · JPG · WEBP · HEIC 판별. 4.4MB 상한.
+- 인증: `Authorization: Bearer WALLET_IMPORT_SECRET`(단축어, timingSafeEqual) 또는 로그인 세션(웹, 이미지는 AI 하루 한도 1회 차감).
+- .pkpass: `jszip`으로 풀어 `src/lib/wallet/pkpass.ts`가 키 · 라벨 정규식으로 등급 · 포인트 · 회원번호 · 이름 · 바코드를 찾는다(브랜드마다 키 이름이 달라서). UTF-16 pass.strings, 끝 쉼표 JSON도 처리.
+- 이미지: Gemini Vision(`{brand, kind, tier, points, memberNumber, memberName, expiryDate}`, 모든 칸 필수 — 선택 칸은 모델이 건너뛰는 일이 있어서) + `sharp` · `jsqr` QR 스캔(1200 → 1800 → 800px 순으로 시도).
+- 브랜드 표(`src/lib/wallet/card.ts`): 힐튼 · 아코르 · 메리어트 · IHG · 하얏트 · 대한항공 · 아시아나 → 앱의 한국어 이름 · 단위 · 링크. 기존 항목과 짝 찾기: 월렛 키 → 회원번호 → 같은 브랜드(회원번호가 다르면 다른 사람 카드로 보고 새로 추가). 읽지 못한 칸 · 사용자가 넣은 실적 · 소멸 정보는 그대로 둔다.
+- 응답: 단축어는 `text/plain` 한 줄(예: `힐튼 아너스 Diamond (318,036 P) 연동 완료!`), 서버가 문서에 바로 저장. 웹은 JSON을 받아 화면이 저장(편집 중인 내용과 충돌하지 않게).
+
+### `GET /api/wallet/sync` (Vercel Cron 매일 06:00 KST, `CRON_SECRET`)
+- `wallet_passes`의 패스마다 `GET {webServiceURL}/v1/passes/{passTypeIdentifier}/{serialNumber}` + `Authorization: ApplePass {token}`(+ If-Modified-Since). 200이면 새 패스를 읽어 등급 · 포인트 · 토큰 갱신, 304면 동기화 시각만. 공간별로 문서를 한 번 읽고 한 번 저장(동시 수정이면 3번까지 재시도). 실패 사유는 `sync_error`.
+
+### 화면
+- 여행 탭 · 자산 탭 멤버십 카드 아래 `[+ 패스 · 카드 이미지 연동]`(.pkpass · 사진 · 스크린샷, 3.8MB 넘는 사진은 줄여서 보냄) + 마지막 동기화 시각.
+- 타일: QR이 있으면 QR 아이콘, 아래에 `자동 갱신 · 오늘 06:00` / `연동 · 12/8 20:17`. QR이 있는 카드를 누르면 체크인 QR 창(항상 흰 바탕 · 오류 정정 M · 여백 4칸, 회원번호, [정보 수정]). QR 없는 카드는 예전처럼 수정 창.
+- 수정 폼이 저장할 때 폼에 없는 칸(연동 정보 · extras)을 지우던 문제도 함께 고침(`...initial`).
+- 회원번호 · QR은 AI 요청에 들어가지 않는다(AI 스냅샷은 멤버십 객체를 보내지 않음).
+
+### 설정 (배포 전 한 번)
+1. Supabase SQL Editor에서 `supabase/wallet.sql` 실행.
+2. 단축어용: Vercel 환경변수 `WALLET_IMPORT_SECRET`(24자 이상) + 같은 값을 `app_config.wallet_import_secret`에, 내 공간 id를 `app_config.wallet_import_household`에 (wallet.sql 머리말 참고).
+3. iOS 단축어: 공유 시트 입력(파일 · 이미지) → URL 내용 가져오기 POST `/api/wallet/import`, 헤더 `Authorization: Bearer …`, 본문 "파일" → 결과를 알림으로 보기.
+
+### 검증
+- 실제 힐튼 패스: 힐튼 아너스 · Diamond · 318,036 P · 회원번호 · 이름 · 월렛 키 · 자동 갱신 정보 추출. 시드의 "힐튼 아너스"와 짝을 찾아 갱신(새 항목 안 생김, 실적 46/60박 유지), 같은 패스 재연동도 같은 항목.
+- 힐튼 웹 서비스 실제 조회: 200, 새 .pkpass 181KB, 같은 값 · 토큰 그대로.
+- 가짜 아코르 카드 이미지(직접 만든 테스트 데이터): Gemini가 브랜드 · 등급 · 포인트 · 회원번호 · 이름 · 유효기간을 4번 모두 같게 읽음, QR 원문 일치. 9° 기울이고 흐리게 한 사진에서도 QR 읽힘.
+- HTTP: 잘못된 Bearer 401(text/plain), 텍스트 파일 415, 크론 비밀값 없음 401.
+- 화면(375 · 390px): 연동 토스트, 타일 표시, QR 창 272px, 가로 넘침 0, 수정 저장 뒤에도 QR 유지.
+- 아직 못 한 것: Supabase에 wallet.sql을 적용하기 전이라 단축어 저장 · 크론 갱신의 DB 경로는 실제 DB로 돌려보지 못함.

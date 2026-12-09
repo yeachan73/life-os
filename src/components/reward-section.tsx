@@ -1,8 +1,11 @@
 "use client";
 
-import { Award, BedDouble, CreditCard, Plane, Plus, ShoppingBag, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { Award, BedDouble, CreditCard, Plane, Plus, QrCode, RefreshCw, ShoppingBag, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, EmptyState, Pill, ProgressBar } from "@/components/common";
+import { MembershipQrDialog } from "@/components/wallet/qr-dialog";
+import { formatSyncedAt, WalletImportButton } from "@/components/wallet/wallet-import";
 import { REWARD_KIND_LABEL, REWARD_KINDS_BY_GROUP } from "@/lib/constants";
 import { dDay, diffDays, formatShort } from "@/lib/date";
 import { useLife } from "@/lib/store";
@@ -30,7 +33,7 @@ function ExpiryLine({ label, date, today, amount, alertDays }: { label: string; 
   );
 }
 
-function RewardTile({ rp, onEdit }: { rp: RewardProgram; onEdit: () => void }) {
+function RewardTile({ rp, onOpen }: { rp: RewardProgram; onOpen: () => void }) {
   const { today } = useLife();
   const Icon = ICON[rp.kind];
   const hasProgress = !!rp.progressTarget && rp.progressCurrent !== undefined;
@@ -41,7 +44,8 @@ function RewardTile({ rp, onEdit }: { rp: RewardProgram; onEdit: () => void }) {
     <li className="min-w-0">
       <button
         type="button"
-        onClick={onEdit}
+        onClick={onOpen}
+        aria-label={rp.qrPayload ? `${rp.name} 체크인 QR 보기` : undefined}
         className="flex h-full w-full flex-col rounded-xl card-soft p-4 text-left transition-transform hover:border-ink-3/30 active:scale-[0.98]"
       >
         <span className="flex w-full items-center gap-2">
@@ -52,6 +56,7 @@ function RewardTile({ rp, onEdit }: { rp: RewardProgram; onEdit: () => void }) {
             <span className="block truncate text-[14px] font-semibold text-ink">{rp.name}</span>
             <span className="block text-[12px] text-ink-3">{REWARD_KIND_LABEL[rp.kind]}</span>
           </span>
+          {rp.qrPayload ? <QrCode strokeWidth={1.75} aria-hidden className="size-4 shrink-0 text-ink-3" /> : null}
           {rp.tier ? <Pill className="bg-gradient-brand text-white">{rp.tier}</Pill> : null}
         </span>
         <span className="mt-3 block text-[21px] leading-none font-bold tracking-tight text-ink tabular-nums">
@@ -76,6 +81,12 @@ function RewardTile({ rp, onEdit }: { rp: RewardProgram; onEdit: () => void }) {
             <ExpiryLine label="소멸" amount={`${formatNumber(rp.expiringAmount!)}${rp.unit}`} date={rp.expiresAt!} today={today} alertDays={alertDays} />
           ) : null}
           {!rp.tierExpiresAt && !expiring ? <span className="block text-[13px] text-ink-3">만료 예정 없음</span> : null}
+          {rp.lastSyncedAt ? (
+            <span className="flex items-center gap-1 text-[12px] text-ink-3 tabular-nums">
+              <RefreshCw strokeWidth={1.75} aria-hidden className="size-3 shrink-0" />
+              {rp.walletKey ? "자동 갱신" : "연동"} · {formatSyncedAt(rp.lastSyncedAt)}
+            </span>
+          ) : null}
         </span>
       </button>
     </li>
@@ -105,6 +116,8 @@ export function RewardSection({ group, onEdit }: { group: RewardGroup; onEdit: (
     [rp.tierExpiresAt, (rp.expiringAmount ?? 0) > 0 ? rp.expiresAt : undefined].some((d) => d && diffDays(today, d) >= 0 && diffDays(today, d) <= alertDays),
   ).length;
   const copy = COPY[group];
+  const [qr, setQr] = useState<RewardProgram | null>(null);
+  const lastSyncedAt = list.map((r) => r.lastSyncedAt).filter((x): x is string => !!x).sort().at(-1);
   return (
     <Card>
       <CardTitle
@@ -123,10 +136,19 @@ export function RewardSection({ group, onEdit }: { group: RewardGroup; onEdit: (
       ) : (
         <ul className={cn("grid grid-cols-1 gap-3 sm:grid-cols-2", group === "travel" ? "xl:grid-cols-4" : "lg:grid-cols-4")}>
           {list.map((rp) => (
-            <RewardTile key={rp.id} rp={rp} onEdit={() => onEdit(rp)} />
+            <RewardTile key={rp.id} rp={rp} onOpen={() => (rp.qrPayload ? setQr(rp) : onEdit(rp))} />
           ))}
         </ul>
       )}
+      <WalletImportButton lastSyncedAt={lastSyncedAt} />
+      <MembershipQrDialog
+        reward={qr}
+        onClose={() => setQr(null)}
+        onEdit={(r) => {
+          setQr(null);
+          onEdit(r);
+        }}
+      />
     </Card>
   );
 }

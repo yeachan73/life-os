@@ -179,6 +179,18 @@ export interface RewardProgram {
   expiringAmount?: number;
   expiresAt?: ISODate;
   url?: string;
+  /** 회원번호 · 회원 이름 (패스 · 카드 이미지 연동으로 채워진다) */
+  memberNumber?: string;
+  memberName?: string;
+  /** 체크인용 바코드 원문 — 있으면 카드를 눌렀을 때 QR로 보여준다 */
+  qrPayload?: string;
+  /** 애플 월렛 바코드 형식 (PKBarcodeFormatQR 등). 없으면 QR */
+  qrFormat?: string;
+  /** 애플 월렛 패스 연결 키 `passTypeIdentifier/serialNumber` — 자동 갱신 대상. 토큰은 서버 DB에만 둔다 */
+  walletKey?: string;
+  /** 마지막 연동 · 자동 갱신 시각 (ISO) */
+  lastSyncedAt?: string;
+  syncSource?: "pkpass" | "image";
 }
 
 export type WishPriority = "high" | "mid" | "low";

@@ -57,6 +57,8 @@ function RewardForm({ initial, group, onDone }: { initial?: RewardProgram; group
         const hasProgress = progressTarget !== "" && toNumber(progressTarget) > 0;
         const hasExpiring = expiringAmount !== "" && toNumber(expiringAmount) > 0 && !!expiresAt;
         upsert("rewards", {
+          // 연동 정보(회원번호 · QR · 월렛 키 · 동기화 시각) · 추가 정보는 이 폼에 없는 칸이라 그대로 둔다
+          ...initial,
           id: initial?.id ?? uid(),
           group: g,
           kind,
