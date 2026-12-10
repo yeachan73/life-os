@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Pencil, RefreshCw } from "lucide-react";
+import { Loader2, Pencil, RefreshCw } from "lucide-react";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { formatSyncedAt } from "@/components/wallet/wallet-import";
+import { useWalletRefresh } from "@/components/wallet/wallet-sync";
+import { useLife } from "@/lib/store";
 import type { RewardProgram } from "@/types";
 
 /** 월렛 바코드 형식 중 QR로 그려도 되는 것 (형식이 없으면 QR로 본다) */
@@ -29,7 +31,11 @@ function QrImage({ payload }: { payload: string }) {
 }
 
 /** 멤버십 카드를 누르면 — 체크인 데스크에 보여줄 QR */
-export function MembershipQrDialog({ reward, onClose, onEdit }: { reward: RewardProgram | null; onClose: () => void; onEdit: (r: RewardProgram) => void }) {
+export function MembershipQrDialog({ reward: picked, onClose, onEdit }: { reward: RewardProgram | null; onClose: () => void; onEdit: (r: RewardProgram) => void }) {
+  const { data } = useLife();
+  const { busy, refresh } = useWalletRefresh();
+  // 창이 열린 채 갱신되면 새 값을 보여주도록 스토어의 최신 항목을 쓴다
+  const reward = picked ? (data.rewards.find((r) => r.id === picked.id) ?? picked) : null;
   return (
     <Dialog open={!!reward} onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-sm">
@@ -55,7 +61,17 @@ export function MembershipQrDialog({ reward, onClose, onEdit }: { reward: Reward
               <p className="text-center text-[15px] font-semibold tracking-wider text-ink tabular-nums">{reward.memberNumber}</p>
             ) : null}
             <p className="text-center text-[12px] text-ink-3">화면 밝기를 올리면 더 잘 읽혀요</p>
-            {reward.lastSyncedAt ? (
+            {reward.walletKey ? (
+              <button
+                type="button"
+                disabled={!!busy}
+                onClick={() => void refresh(reward.walletKey)}
+                className="mx-auto flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3 text-[13px] text-ink-3 tabular-nums transition-transform hover:text-ink-2 active:scale-[0.98] disabled:opacity-60"
+              >
+                {busy ? <Loader2 strokeWidth={1.75} className="size-3.5 animate-spin" /> : <RefreshCw strokeWidth={1.75} className="size-3.5" />}
+                {busy ? "갱신 중…" : `${reward.lastSyncedAt ? `마지막 동기화 ${formatSyncedAt(reward.lastSyncedAt)} · ` : ""}지금 갱신`}
+              </button>
+            ) : reward.lastSyncedAt ? (
               <p className="flex items-center justify-center gap-1 text-[12px] text-ink-3 tabular-nums">
                 <RefreshCw strokeWidth={1.75} className="size-3" />
                 마지막 동기화 {formatSyncedAt(reward.lastSyncedAt)}

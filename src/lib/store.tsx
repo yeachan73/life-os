@@ -2,7 +2,9 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MailLogEntry, MilestoneState, Profile, Suggestion } from "@/types";
+import type { AppData, BriefingResponse, CareItem, ChildProfile, ID, ISODate, MailLogEntry, MilestoneState, Profile, Suggestion, WalletSyncInterval } from "@/types";
+import { applyRefreshResults, type WalletRefreshResponse } from "@/lib/wallet/card";
+import { DEFAULT_WALLET_SYNC } from "@/lib/wallet/schedule";
 import { undoMail } from "@/lib/mail/apply";
 import { createEmptyData, createSeedData, getRepository, parseAppData, readLocalData } from "@/lib/storage";
 import { LoadError, SaveConflictError } from "@/lib/repository";
@@ -88,6 +90,11 @@ interface LifeStore {
   setMailStatus: (id: string, status: MailLogEntry["status"]) => void;
   /** 메일로 반영한 내용을 되돌린다 */
   undoMailEntry: (id: string) => boolean;
+  /* 멤버십 갱신 */
+  /** 모든 멤버십 공통 갱신 주기 */
+  setWalletSyncInterval: (interval: WalletSyncInterval) => void;
+  /** [지금 갱신] 결과를 멤버십에 반영. full이면 공간 전체 갱신 시각(walletSync.lastRunAt)도 남긴다 */
+  applyWalletRefresh: (res: WalletRefreshResponse, full: boolean) => void;
   /* 데이터 관리 */
   hideSampleBanner: () => void;
   resetToSample: () => Promise<void>;
@@ -505,6 +512,21 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
     [update],
   );
 
+  const setWalletSyncInterval = useCallback(
+    (interval: WalletSyncInterval) => update((d) => ({ ...d, walletSync: { ...(d.walletSync ?? DEFAULT_WALLET_SYNC), interval } })),
+    [update],
+  );
+
+  const applyWalletRefresh = useCallback(
+    (res: WalletRefreshResponse, full: boolean) =>
+      update((d) => ({
+        ...d,
+        rewards: applyRefreshResults(d.rewards, res.results, res.now),
+        ...(full ? { walletSync: { ...(d.walletSync ?? DEFAULT_WALLET_SYNC), lastRunAt: res.now } } : {}),
+      })),
+    [update],
+  );
+
   const undoMailEntry = useCallback(
     (id: string) => {
       const entry = dataRef.current.mailLog?.find((m) => m.id === id);
@@ -597,6 +619,8 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       unhideAll,
       setMailStatus,
       undoMailEntry,
+      setWalletSyncInterval,
+      applyWalletRefresh,
       hideSampleBanner,
       resetToSample,
       resetToEmpty,
@@ -640,6 +664,8 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       unhideAll,
       setMailStatus,
       undoMailEntry,
+      setWalletSyncInterval,
+      applyWalletRefresh,
       hideSampleBanner,
       resetToSample,
       resetToEmpty,

@@ -26,7 +26,7 @@ export interface WalletCard {
 export interface WalletImportResponse {
   card: WalletCard;
   summary: string;
-  /** 월렛 서버에서 매일 자동 갱신되는 패스인지 */
+  /** 월렛 서버에서 자동 갱신되는 패스인지 (주기는 모든 멤버십 공통 — walletSync) */
   autoSync: boolean;
   qrFound: boolean;
   note?: string;
@@ -124,4 +124,30 @@ export function applyWalletCard(
     ...patch,
   };
   return { rewards: [reward, ...rewards], reward, created: true };
+}
+
+/** POST /api/wallet/sync([지금 갱신]) 응답 — 화면이 받아 멤버십에 반영한다 (토큰은 담지 않는다) */
+export interface WalletRefreshResponse {
+  now: string;
+  results: WalletRefreshResult[];
+}
+
+export type WalletRefreshResult =
+  | { walletKey: string; status: "updated"; card: WalletCard }
+  | { walletKey: string; status: "same" }
+  | { walletKey: string; status: "error"; error: string };
+
+/**
+ * 갱신 결과를 멤버십에 반영 (크론 · [지금 갱신] 공통).
+ * 바뀐 패스는 등급 · 포인트까지, 그대로인 패스는 동기화 시각만 — 모두 같은 시각(now)으로.
+ * 사용자가 지운 멤버십은 되살리지 않는다(월렛 키가 같은 항목이 있을 때만 고친다).
+ */
+export function applyRefreshResults(rewards: RewardProgram[], results: WalletRefreshResult[], now: string): RewardProgram[] {
+  let next = rewards;
+  for (const r of results) {
+    if (!next.some((x) => x.walletKey === r.walletKey)) continue;
+    if (r.status === "updated") next = applyWalletCard(next, r.card, { now, newId: () => r.walletKey }).rewards;
+    else if (r.status === "same") next = next.map((x) => (x.walletKey === r.walletKey ? { ...x, lastSyncedAt: now } : x));
+  }
+  return next;
 }

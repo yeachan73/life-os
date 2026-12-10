@@ -7,6 +7,7 @@ import { downscaleImage } from "@/lib/image";
 import { useLife } from "@/lib/store";
 import { uid } from "@/lib/utils";
 import { applyWalletCard, type WalletImportResponse } from "@/lib/wallet/card";
+import { intervalInfo } from "@/lib/wallet/schedule";
 
 /** 서버 본문 한도(4.5MB) 안쪽으로 — 큰 사진은 줄여서 보낸다 (QR이 읽힐 만큼은 남긴다) */
 const MAX_UPLOAD = 3_800_000;
@@ -53,7 +54,7 @@ export function WalletImportButton({ lastSyncedAt }: { lastSyncedAt?: string }) 
       upsert("rewards", reward);
       const extra = [
         created ? "새 멤버십으로 추가" : null,
-        json.autoSync ? "매일 자동 갱신" : null,
+        json.autoSync ? `${intervalInfo(data.walletSync?.interval ?? "daily").tile} (모든 멤버십 공통)` : null,
         reward.qrPayload ? "카드를 누르면 QR" : null,
       ].filter(Boolean);
       toast.success(`${json.summary} 연동 완료!`, { description: [extra.join(" · "), json.note].filter(Boolean).join("\n") || undefined });

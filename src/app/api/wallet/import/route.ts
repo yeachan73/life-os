@@ -44,7 +44,7 @@ async function readUpload(request: Request): Promise<Uint8Array | "too-big" | nu
  * 인증: Authorization: Bearer WALLET_IMPORT_SECRET (iOS 단축어) 또는 로그인 세션 (웹 화면).
  *
  * - .pkpass: pass.json에서 등급 · 포인트 · 회원번호 · 바코드를 읽고, webServiceURL · authenticationToken이 있으면
- *   wallet_passes에 저장해 매일 자동 갱신(/api/wallet/sync)한다.
+ *   wallet_passes에 저장해 공통 갱신 주기(/api/wallet/sync · walletSync)에 맞춰 자동 갱신한다.
  * - 이미지: Gemini Vision으로 브랜드 · 등급 · 포인트 · 회원번호를, sharp + jsQR로 QR 원문을 읽는다.
  * 응답: 단축어는 알림용 한 줄 text/plain, 웹은 JSON(WalletImportResponse — 저장은 화면에서).
  */

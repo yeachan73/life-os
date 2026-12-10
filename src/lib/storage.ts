@@ -36,6 +36,7 @@ import { createSupabaseRepository } from "@/lib/supabase/repository";
 import { addDays, fromISO, todayISO } from "@/lib/date";
 import { buildMilestones } from "@/lib/family";
 import { isUUID, uid } from "@/lib/utils";
+import { parseWalletSync } from "@/lib/wallet/schedule";
 
 /** v2: 구독 → 고정비 / v3: 여행 분리 / v4: 6탭 재편 · UUID · 리워드 통합 · fixedCosts / v5: 카드·혜택 */
 export const SCHEMA_VERSION = 5;
@@ -733,6 +734,7 @@ function normalize(v: Obj): AppData {
     hobbies: arr(v.hobbies),
     inbox: { dismissed: isObj(inbox.dismissed) ? inbox.dismissed : {}, snoozedUntil: isObj(inbox.snoozedUntil) ? inbox.snoozedUntil : {} },
     ...(Array.isArray(v.mailLog) ? { mailLog: v.mailLog as AppData["mailLog"] } : {}),
+    ...(isObj(v.walletSync) ? { walletSync: parseWalletSync(v.walletSync) } : {}),
   };
 }
 

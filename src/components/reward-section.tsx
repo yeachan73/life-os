@@ -5,7 +5,8 @@ import { Award, BedDouble, CreditCard, Plane, Plus, QrCode, RefreshCw, ShoppingB
 import { Button } from "@/components/ui/button";
 import { Card, CardTitle, EmptyState, Pill, ProgressBar } from "@/components/common";
 import { MembershipQrDialog } from "@/components/wallet/qr-dialog";
-import { formatSyncedAt, WalletImportButton } from "@/components/wallet/wallet-import";
+import { WalletImportButton } from "@/components/wallet/wallet-import";
+import { syncLabel, WalletSyncPanel } from "@/components/wallet/wallet-sync";
 import { REWARD_KIND_LABEL, REWARD_KINDS_BY_GROUP } from "@/lib/constants";
 import { dDay, diffDays, formatShort } from "@/lib/date";
 import { useLife } from "@/lib/store";
@@ -34,7 +35,8 @@ function ExpiryLine({ label, date, today, amount, alertDays }: { label: string; 
 }
 
 function RewardTile({ rp, onOpen }: { rp: RewardProgram; onOpen: () => void }) {
-  const { today } = useLife();
+  const { today, data } = useLife();
+  const sync = syncLabel(rp, data.walletSync?.interval);
   const Icon = ICON[rp.kind];
   const hasProgress = !!rp.progressTarget && rp.progressCurrent !== undefined;
   const ratio = hasProgress ? rp.progressCurrent! / rp.progressTarget! : 0;
@@ -81,10 +83,10 @@ function RewardTile({ rp, onOpen }: { rp: RewardProgram; onOpen: () => void }) {
             <ExpiryLine label="소멸" amount={`${formatNumber(rp.expiringAmount!)}${rp.unit}`} date={rp.expiresAt!} today={today} alertDays={alertDays} />
           ) : null}
           {!rp.tierExpiresAt && !expiring ? <span className="block text-[13px] text-ink-3">만료 예정 없음</span> : null}
-          {rp.lastSyncedAt ? (
+          {sync ? (
             <span className="flex items-center gap-1 text-[12px] text-ink-3 tabular-nums">
               <RefreshCw strokeWidth={1.75} aria-hidden className="size-3 shrink-0" />
-              {rp.walletKey ? "자동 갱신" : "연동"} · {formatSyncedAt(rp.lastSyncedAt)}
+              {sync}
             </span>
           ) : null}
         </span>
@@ -140,7 +142,8 @@ export function RewardSection({ group, onEdit }: { group: RewardGroup; onEdit: (
           ))}
         </ul>
       )}
-      <WalletImportButton lastSyncedAt={lastSyncedAt} />
+      <WalletSyncPanel list={list} />
+      <WalletImportButton lastSyncedAt={list.some((r) => r.walletKey) ? undefined : lastSyncedAt} />
       <MembershipQrDialog
         reward={qr}
         onClose={() => setQr(null)}

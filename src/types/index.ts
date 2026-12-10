@@ -603,4 +603,15 @@ export interface AppData {
   inbox: InboxState;
   /* 메일 연동 기록 (최근 40건) */
   mailLog?: MailLogEntry[];
+  /* 멤버십 패스 갱신 주기 (모든 멤버십 공통) */
+  walletSync?: WalletSyncSetting;
+}
+
+/** 멤버십 패스 갱신 주기 — 매일 06:00(KST) 자동 갱신이 이 값을 보고 공간 전체를 한꺼번에 갱신할지 정한다 */
+export type WalletSyncInterval = "daily" | "3d" | "weekly" | "manual";
+
+export interface WalletSyncSetting {
+  interval: WalletSyncInterval;
+  /** 마지막으로 모든 멤버십을 한꺼번에 갱신한 시각 (자동 · [지금 갱신] 모두, ISO) */
+  lastRunAt?: string;
 }
