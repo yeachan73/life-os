@@ -35,7 +35,8 @@ export default function manifest(): MetadataRoute.Manifest {
     },
     shortcuts: [
       { name: "자산 · 소비", short_name: "소비", url: "/finance", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
-      { name: "일정 · 관계", short_name: "일정", url: "/events", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "가족 · 육아", short_name: "가족", url: "/family", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
+      { name: "여행 · 멤버십 QR", short_name: "여행", url: "/travel", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
       { name: "AI 비서에게 말하기", short_name: "AI 비서", url: "/?assistant=1", icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }] },
     ],
   };

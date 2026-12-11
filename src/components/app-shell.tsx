@@ -14,8 +14,8 @@ import { markGuideSeen } from "@/lib/guide-seen";
 import { SettingsDialog } from "@/components/settings-dialog";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { useLife } from "@/lib/store";
-import { formatMD } from "@/lib/date";
-import { careInfo } from "@/lib/domain";
+import { dDay, diffDays, formatMD } from "@/lib/date";
+import { careInfo, upcomingTrips } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
 function LogoMark() {
@@ -118,6 +118,8 @@ const tabClass = (active: boolean) =>
 function BottomTabBar({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
   const moreActive = MORE_NAV.some((n) => isActive(pathname, n.href));
+  const { careBadge, travelBadge } = useMoreBadges();
+  const moreAlert = !!(careBadge || travelBadge);
   return (
     <nav aria-label="하단 탭" className="fixed inset-x-0 bottom-0 z-30 rounded-t-3xl border-t border-[var(--edge)] bg-surface/95 pb-[var(--tabbar-pb)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] shadow-[0_-10px_30px_-18px_rgb(40_58_110/0.35)] backdrop-blur-md md:hidden">
       <ul className="grid grid-cols-5">
@@ -133,8 +135,19 @@ function BottomTabBar({ onMore }: { onMore: () => void }) {
           );
         })}
         <li>
-          <button type="button" onClick={onMore} aria-haspopup="dialog" aria-current={moreActive ? "page" : undefined} className={tabClass(moreActive)}>
-            <LayoutGrid strokeWidth={1.75} className="size-[22px]" />
+          <button
+            type="button"
+            onClick={onMore}
+            aria-haspopup="dialog"
+            aria-label={moreAlert ? `전체 (${[careBadge, travelBadge && `여행 ${travelBadge}`].filter(Boolean).join(", ")})` : undefined}
+            aria-current={moreActive ? "page" : undefined}
+            className={tabClass(moreActive)}
+          >
+            <span className="relative">
+              <LayoutGrid strokeWidth={1.75} className="size-[22px]" />
+              {/* 시트 안에 볼 것(관리 초과 · 곧 떠나는 여행)이 있으면 점 */}
+              {moreAlert ? <span aria-hidden className={cn("absolute -top-0.5 -right-1 size-2 rounded-full ring-2 ring-surface", careBadge ? "bg-bad" : "bg-brand")} /> : null}
+            </span>
             전체
           </button>
         </li>
@@ -155,7 +168,7 @@ function MoreSheet({
   onGuide: () => void;
 }) {
   const pathname = usePathname();
-  const { careBadge } = useMoreBadges();
+  const { careBadge, travelBadge } = useMoreBadges();
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent className="md:hidden" aria-describedby="more-desc">
@@ -167,7 +180,7 @@ function MoreSheet({
           <ul className="mt-3 divide-y divide-line rounded-2xl border border-line">
             {MORE_NAV.map(({ href, label, icon: Icon }) => {
               const active = isActive(pathname, href);
-              const badge = href === "/care" ? careBadge : null;
+              const badge = href === "/care" ? careBadge : href === "/travel" ? travelBadge : null;
               return (
                 <li key={href}>
                   <Link
@@ -180,7 +193,9 @@ function MoreSheet({
                       <Icon strokeWidth={1.75} className="size-5" />
                     </span>
                     <span className="flex-1 text-[15px] font-semibold text-ink">{label}</span>
-                    {badge ? <span className="rounded-md bg-bad-soft px-2 py-0.5 text-[12px] font-semibold text-bad tabular-nums">{badge}</span> : null}
+                    {badge ? (
+                      <span className={cn("rounded-md px-2 py-0.5 text-[12px] font-semibold tabular-nums", href === "/care" ? "bg-bad-soft text-bad" : "bg-surface-2 text-brand")}>{badge}</span>
+                    ) : null}
                     <ChevronRight strokeWidth={1.75} className="size-4 text-ink-3" />
                   </Link>
                 </li>
@@ -227,12 +242,17 @@ function MoreSheet({
   );
 }
 
-/** '전체' 시트 안 주기·관리 항목에 초과 건수 배지 */
+/**
+ * '전체' 시트 안 항목 배지 — 하단 탭에 없는 주기 · 여행도 필요할 때는 바로 눈에 띄게.
+ * 주기 · 관리: 초과 건수 / 여행: 여행 중이거나 7일 안에 떠나면 D-Day
+ */
 function useMoreBadges() {
   const { ready, data, today } = useLife();
-  if (!ready) return { careBadge: null };
+  if (!ready) return { careBadge: null, travelBadge: null };
   const overdue = data.careItems.filter((c) => careInfo(c, today).status === "overdue").length;
-  return { careBadge: overdue ? `초과 ${overdue}` : null };
+  const trip = upcomingTrips(data.trips, today)[0];
+  const travelBadge = !trip ? null : trip.startDate <= today ? "여행 중" : diffDays(today, trip.startDate) <= 7 ? dDay(trip.startDate, today) : null;
+  return { careBadge: overdue ? `초과 ${overdue}` : null, travelBadge };
 }
 
 /** 아래로 스크롤하면 떠 있는 버튼을 숨겨 내용을 가리지 않게, 위로 올리면 다시 보인다 */

@@ -799,12 +799,15 @@ export function FinanceView() {
           </>
         ) : null}
         {tab === "fixed" ? (
+          <FixedCostSection onEdit={setEdit} onAdd={(c) => openQuick("fixed", c)} />
+        ) : null}
+        {tab === "benefits" ? (
           <>
-            <FixedCostSection onEdit={setEdit} onAdd={(c) => openQuick("fixed", c)} />
+            <BenefitsPanel />
+            {/* 쇼핑 · 카드 포인트는 '혜택'이다 — 돈이 나가는 고정비 · 구독 탭에 있던 것을 옮김 */}
             <RewardSection group="life" onEdit={(item) => setReward({ group: "life", item })} />
           </>
         ) : null}
-        {tab === "benefits" ? <BenefitsPanel /> : null}
       </div>
 
       <QuickAddDialog open={quickOpen} onOpenChange={setQuickOpen} initialType={quickType} initialCategory={quickCategory} />

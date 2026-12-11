@@ -541,8 +541,9 @@ export function TravelView() {
           </Button>
         }
       />
-      <RewardSection group="travel" onEdit={(item) => setRewardForm({ group: "travel", item })} />
+      {/* 다가오는 여행(일정 · 예약)을 첫 화면에 — 멤버십 타일이 길어 여행이 화면 밖으로 밀리던 문제 */}
       <UpcomingSection onOpen={setOpenTrip} onAdd={() => setTripForm({})} />
+      <RewardSection group="travel" onEdit={(item) => setRewardForm({ group: "travel", item })} />
       <PastSection onEdit={(t) => setTripForm({ item: t })} onAdd={() => setTripForm({ past: true })} />
 
       <TripDetailSheet

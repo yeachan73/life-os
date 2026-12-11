@@ -310,7 +310,7 @@ export function cashflowForecast(data: AppData, today: ISODate, months = 4): Cas
       if (!f.active || f.cycle !== "yearly") continue;
       // 이번 달은 아직 결제 전인 것만
       const next = nextBillingDate(f, i === 0 ? today : `${month}-01`);
-      if (next.slice(0, 7) === month) items.push({ source: "renewal", refId: f.id, title: `${f.name} 연간 결제`, amount: f.amount, date: next, href: "/finance" });
+      if (next.slice(0, 7) === month) items.push({ source: "renewal", refId: f.id, title: `${f.name} 연간 결제`, amount: f.amount, date: next, href: "/finance#fixed" });
     }
     for (const t of data.trips) {
       if (t.startDate.slice(0, 7) === month && t.startDate >= today && t.budget) {
