@@ -8,6 +8,7 @@ import { bearerSecret } from "@/lib/wallet/auth";
 import { anonClient, applyToDoc, DocError, saveWalletLink } from "@/lib/wallet/db";
 import { readCardImage } from "@/lib/wallet/image";
 import { parsePkpass, sniff, type WalletLink } from "@/lib/wallet/pkpass";
+import { freshestPass } from "@/lib/wallet/sync";
 
 export const maxDuration = 60;
 
@@ -70,6 +71,7 @@ export async function POST(request: Request) {
   // 1) 파일 → 카드
   let card: WalletCard;
   let link: WalletLink | undefined;
+  let lastModified: string | null = null;
   let qrFound = false;
   if (type === "pkpass") {
     try {
@@ -78,6 +80,8 @@ export async function POST(request: Request) {
       console.warn("[wallet] pkpass parse failed:", error);
       return fail("패스 파일을 읽지 못했어요. 애플 월렛 .pkpass 파일인지 확인해주세요.", 422);
     }
+    // 예전에 받아 둔 파일이면 오늘 갱신된 값을 되돌릴 수 있다 → 회사 서버에 지금 것이 있으면 그걸로
+    if (link) ({ card, link, lastModified } = await freshestPass(card, link));
     qrFound = !!card.qrPayload;
   } else {
     if (!isGeminiConfigured()) return fail("카드 이미지 인식에는 서버의 GEMINI_API_KEY가 필요해요.", 503);
@@ -98,7 +102,7 @@ export async function POST(request: Request) {
     const sb = anonClient();
     try {
       await applyToDoc(sb, secret, null, card);
-      if (link) await saveWalletLink(sb, secret, null, card, link);
+      if (link) await saveWalletLink(sb, secret, null, card, link, lastModified);
     } catch (error) {
       console.warn("[wallet] shortcut save failed:", error);
       const reason = error instanceof DocError ? error.message : "";
@@ -117,7 +121,7 @@ export async function POST(request: Request) {
     if (!isSupabaseConfigured()) note = "자동 갱신은 클라우드(로그인) 모드에서만 돼요.";
     else {
       try {
-        await saveWalletLink(await createSupabaseServer(), null, null, card, link);
+        await saveWalletLink(await createSupabaseServer(), null, null, card, link, lastModified);
         autoSync = true;
       } catch (error) {
         console.warn("[wallet] link save failed:", error);

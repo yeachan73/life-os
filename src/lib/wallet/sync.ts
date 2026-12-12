@@ -28,27 +28,66 @@ export async function loadDueRows(sb: SupabaseClient, cronSecret: string): Promi
   return (data ?? []) as DueRow[];
 }
 
+type Download =
+  | { status: "updated"; card: WalletCard; link: WalletLink; lastModified: string }
+  | { status: "same" }
+  | { status: "error"; error: string };
+
+/** 패스 서버가 Last-Modified를 주지 않을 때(힐튼 등) 다음 If-Modified-Since로 쓸 시각: 받기 시작한 시각에서 10분 앞.
+ *  시계가 조금 어긋나도 바뀐 패스를 놓치지 않게 앞당긴다 (그만큼 한 번 더 받는 건 괜찮다). */
+const SKEW_MS = 10 * 60_000;
+
 /** Apple PassKit 웹 서비스: GET {webServiceURL}/v1/passes/{passTypeIdentifier}/{serialNumber} */
-export async function fetchPass(row: DueRow, opts: { force?: boolean } = {}): Promise<Fetched> {
-  const url = `${row.wallet_web_service_url}/v1/passes/${encodeURIComponent(row.wallet_pass_type_id)}/${encodeURIComponent(row.wallet_serial_number)}`;
+async function downloadPass(link: WalletLink, walletKey: string, lastModified: string | null, force: boolean): Promise<Download> {
+  const url = `${link.webServiceURL}/v1/passes/${encodeURIComponent(link.passTypeIdentifier)}/${encodeURIComponent(link.serialNumber)}`;
+  const started = Date.now();
   try {
     const res = await fetch(url, {
       headers: {
-        Authorization: `ApplePass ${row.wallet_auth_token}`,
+        Authorization: `ApplePass ${link.authenticationToken}`,
         // 사용자가 직접 [지금 갱신]을 누르면 If-Modified-Since 없이 새로 받는다 (서버 쪽 캐시 판단에 기대지 않게)
-        ...(row.last_modified && !opts.force ? { "If-Modified-Since": row.last_modified } : {}),
+        ...(lastModified && !force ? { "If-Modified-Since": lastModified } : {}),
       },
       signal: AbortSignal.timeout(20_000),
       cache: "no-store",
     });
-    if (res.status === 304) return { row, status: "same" };
-    if (!res.ok) return { row, status: "error", error: `HTTP ${res.status}` };
-    const { card, link } = await parsePkpass(await res.arrayBuffer());
-    if (!link || card.walletKey !== row.wallet_key) return { row, status: "error", error: "다른 패스가 돌아왔어요" };
-    return { row, status: "updated", card, link, lastModified: res.headers.get("last-modified") };
+    if (res.status === 304) return { status: "same" };
+    if (!res.ok) return { status: "error", error: `HTTP ${res.status}` };
+    const parsed = await parsePkpass(await res.arrayBuffer());
+    if (!parsed.link || parsed.card.walletKey !== walletKey) return { status: "error", error: "다른 패스가 돌아왔어요" };
+    return {
+      status: "updated",
+      card: parsed.card,
+      link: parsed.link,
+      lastModified: res.headers.get("last-modified") ?? new Date(started - SKEW_MS).toUTCString(),
+    };
   } catch (error) {
-    return { row, status: "error", error: error instanceof Error ? error.message : String(error) };
+    return { status: "error", error: error instanceof Error ? error.message : String(error) };
   }
+}
+
+export async function fetchPass(row: DueRow, opts: { force?: boolean } = {}): Promise<Fetched> {
+  const link: WalletLink = {
+    webServiceURL: row.wallet_web_service_url,
+    authenticationToken: row.wallet_auth_token,
+    passTypeIdentifier: row.wallet_pass_type_id,
+    serialNumber: row.wallet_serial_number,
+  };
+  return { row, ...(await downloadPass(link, row.wallet_key, row.last_modified, !!opts.force)) };
+}
+
+/**
+ * 올린 .pkpass 파일이 예전에 받아 둔 것일 수 있다 → 웹 서비스가 있으면 회사 서버에서 지금 것을 받아 그걸로 연동한다
+ * (예전 파일이 오늘 갱신된 포인트를 되돌리지 않게). 서버에 닿지 않으면 파일 그대로.
+ */
+export async function freshestPass(
+  card: WalletCard,
+  link: WalletLink,
+): Promise<{ card: WalletCard; link: WalletLink; lastModified: string | null }> {
+  const r = await downloadPass(link, card.walletKey ?? "", null, true);
+  if (r.status === "updated") return { card: r.card, link: r.link, lastModified: r.lastModified };
+  if (r.status === "error") console.warn("[wallet] latest pass fetch failed, using uploaded file:", r.error);
+  return { card, link, lastModified: null };
 }
 
 /** wallet_passes에 결과를 남긴다: 새 토큰 · 값 · 시각, 또는 확인 시각 · 실패 사유 */
