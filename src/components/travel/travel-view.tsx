@@ -7,6 +7,7 @@ import {
   CalendarRange,
   Car,
   Check,
+  ChevronDown,
   ChevronRight,
   ClipboardList,
   Copy,
@@ -34,6 +35,8 @@ import { dDay, diffDays, formatMD, formatShort, weekday } from "@/lib/date";
 import { useLife } from "@/lib/store";
 import { cn, formatWon, formatWonCompact, uid } from "@/lib/utils";
 import type { RewardProgram, Trip } from "@/types";
+import { formatExtraValue, type Extras } from "@/lib/extras";
+import { keepParens } from "@/lib/text";
 
 /* ───────── 공용 ───────── */
 
@@ -195,6 +198,82 @@ function RemoveButton({ label, onClick }: { label: string; onClick: () => void }
   );
 }
 
+/* ───────── 예약 카드: 핵심만 바깥에, 예약번호 · 세부는 눌러서 ───────── */
+
+const ROOM_KEY = /객실|룸|room/i;
+
+/** 추가 정보 중 객실 타입 (숙소 카드 바깥에 보인다) */
+function roomOf(extras: Extras | undefined) {
+  const key = extras ? Object.keys(extras).find((k) => ROOM_KEY.test(k)) : undefined;
+  return key && extras ? { key, value: extras[key] } : undefined;
+}
+
+function BookingCard({ summary, children }: { summary: React.ReactNode; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="rounded-xl bg-surface-2/60">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        className="flex min-h-11 w-full items-start gap-2 p-3 text-left transition-transform active:scale-[0.99]"
+      >
+        <div className="min-w-0 flex-1">{summary}</div>
+        <ChevronDown strokeWidth={1.75} aria-hidden className={cn("mt-0.5 size-4 shrink-0 text-ink-3 transition-transform", open && "rotate-180")} />
+        <span className="sr-only">{open ? "접기" : "예약번호 · 자세히 보기"}</span>
+      </button>
+      {open ? <div className="border-t border-line px-3 pt-1.5 pb-1">{children}</div> : null}
+    </li>
+  );
+}
+
+/** 세부 한 줄. stack: 긴 글(메모)은 라벨 아래에 전체 폭으로 */
+function DetailRow({ label, children, stack = false }: { label: string; children: React.ReactNode; stack?: boolean }) {
+  if (stack)
+    return (
+      <div className="py-1.5 text-[13px]">
+        <p className="text-ink-3">{label}</p>
+        <div className="mt-0.5 text-ink tabular-nums">{children}</div>
+      </div>
+    );
+  return (
+    <div className="flex min-h-9 items-center gap-3 text-[13px]">
+      <span className="w-16 shrink-0 text-ink-3">{label}</span>
+      <div className="min-w-0 flex-1 py-1 text-ink tabular-nums">{children}</div>
+    </div>
+  );
+}
+
+function ExtrasRows({ extras, skip, today }: { extras: Extras | undefined; skip?: string; today: string }) {
+  const rows = Object.entries(extras ?? {}).filter(([k]) => k !== skip);
+  return rows.map(([k, v]) => (
+    <DetailRow key={k} label={k}>
+      {keepParens(formatExtraValue(v, today))}
+    </DetailRow>
+  ));
+}
+
+function FreeCancel({ until, today }: { until: string; today: string }) {
+  const left = diffDays(today, until);
+  if (left < 0) return <p className="mt-0.5 text-[12px] text-ink-3 tabular-nums">무료 취소 기간 지남 · {formatShort(until)}까지였어요</p>;
+  return (
+    <p className={cn("mt-0.5 text-[12px] tabular-nums", left <= 3 ? "font-semibold text-warn" : "text-ink-3")}>
+      무료 취소 {formatShort(until)} ({weekday(until)})까지 · {left === 0 ? "오늘 마감" : dDay(until, today)}
+    </p>
+  );
+}
+
+function DeleteButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <div className="flex justify-end pt-1">
+      <Button variant="ghost" size="sm" className="text-ink-3 hover:text-bad" onClick={onClick} aria-label={`${label} 삭제`}>
+        <Trash2 strokeWidth={1.75} />
+        삭제
+      </Button>
+    </div>
+  );
+}
+
 function TripDetailSheet({
   tripId,
   onClose,
@@ -256,109 +335,125 @@ function TripDetailSheet({
 
             <div className="min-h-0 flex-1 overflow-y-auto pb-[calc(env(safe-area-inset-bottom)+16px)]">
               <SheetSection icon={Plane} title="항공편" empty={!trip.flights.length} onAdd={() => onAddBooking(trip, "flight")}>
-                <ul className="space-y-3">
-                  {trip.flights.map((f) => (
-                    <li key={f.id} className="rounded-xl bg-surface-2/60 p-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="text-[13px] text-ink-3 tabular-nums">
-                          {formatMD(f.date)} · {f.airline} <span className="font-semibold text-ink-2">{f.flightNo}</span>
-                        </p>
-                        <RemoveButton label={`${f.flightNo} 항공편`} onClick={() => removeFrom("flights", f.id, `${f.flightNo} 항공편`)} />
-                      </div>
-                      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[18px] font-bold text-ink tabular-nums">{f.departTime ?? "--:--"}</p>
-                          <p className="truncate text-[13px] text-ink-2">{f.from}</p>
-                        </div>
-                        <Plane strokeWidth={1.75} className="size-4 text-ink-3" />
-                        <div className="min-w-0 text-right">
-                          <p className="text-[18px] font-bold text-ink tabular-nums">{f.arriveTime ?? "--:--"}</p>
-                          <p className="truncate text-[13px] text-ink-2">{f.to}</p>
-                        </div>
-                      </div>
-                      {f.pnr ? (
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="text-[12px] text-ink-3">예약번호</span>
-                          <CopyCode code={f.pnr} label="항공 예약번호" />
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
+                <ul className="space-y-2">
+                  {[...trip.flights]
+                    .sort((x, y) => (x.date + (x.departTime ?? "")).localeCompare(y.date + (y.departTime ?? "")))
+                    .map((f) => (
+                      <BookingCard
+                        key={f.id}
+                        summary={
+                          <>
+                            <p className="text-[13px] text-ink-3 tabular-nums">
+                              {formatShort(f.date)} ({weekday(f.date)}) · {f.airline} <span className="font-semibold text-ink-2">{f.flightNo}</span>
+                            </p>
+                            <div className="mt-1 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[18px] font-bold text-ink tabular-nums">{f.departTime ?? "--:--"}</p>
+                                <p className="truncate text-[13px] text-ink-2">{f.from}</p>
+                              </div>
+                              <Plane strokeWidth={1.75} className="size-4 text-ink-3" />
+                              <div className="min-w-0 text-right">
+                                <p className="text-[18px] font-bold text-ink tabular-nums">{f.arriveTime ?? "--:--"}</p>
+                                <p className="truncate text-[13px] text-ink-2">{f.to}</p>
+                              </div>
+                            </div>
+                          </>
+                        }
+                      >
+                        {f.pnr ? (
+                          <DetailRow label="예약번호">
+                            <CopyCode code={f.pnr} label="항공 예약번호" />
+                          </DetailRow>
+                        ) : null}
+                        <ExtrasRows extras={f.extras} today={today} />
+                        <DeleteButton label={`${f.flightNo || f.airline} 항공편`} onClick={() => removeFrom("flights", f.id, `${f.flightNo || f.airline} 항공편`)} />
+                      </BookingCard>
+                    ))}
                 </ul>
               </SheetSection>
 
               <SheetSection icon={BedDouble} title="숙소" empty={!trip.stays.length} onAdd={() => onAddBooking(trip, "stay")}>
-                <ul className="space-y-3">
-                  {trip.stays.map((s) => (
-                    <li key={s.id} className="rounded-xl bg-surface-2/60 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[14px] font-semibold text-ink">{s.name}</p>
-                          <p className="text-[13px] text-ink-3 tabular-nums">
-                            {dateRange(s.checkIn, s.checkOut)} · {tripNights({ startDate: s.checkIn, endDate: s.checkOut })}박
-                          </p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => patch("trips", trip.id, (t) => ({ ...t, stays: t.stays.map((x) => (x.id === s.id ? { ...x, paid: !x.paid } : x)) }))}
-                            className={cn(
-                              "h-11 rounded-lg px-2 text-[12px] font-semibold whitespace-nowrap transition-transform active:scale-[0.98]",
-                              s.paid ? "text-good" : "text-warn",
-                            )}
-                            aria-label={`${s.name} 결제 상태 변경`}
-                          >
-                            {s.paid ? "결제 완료" : "현장 결제"}
-                          </button>
-                          <RemoveButton label={s.name} onClick={() => removeFrom("stays", s.id, s.name)} />
-                        </div>
-                      </div>
-                      {s.freeCancelUntil ? (
-                        <p className="mt-1 text-[12px] text-ink-3 tabular-nums">
-                          무료 취소 {formatMD(s.freeCancelUntil)}까지 ({dDay(s.freeCancelUntil, today)})
-                        </p>
-                      ) : null}
-                      {s.note ? <p className="mt-1 text-[13px] text-ink-2">{s.note}</p> : null}
-                      {s.confirmations.length ? (
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                          {s.confirmations.map((code) => (
-                            <CopyCode key={code} code={code} label="숙소 확인번호" />
-                          ))}
-                          {s.confirmations.length > 1 ? (
-                            <Button variant="ghost" size="sm" className="text-ink-3" onClick={() => copyWithToast(s.confirmations.join(", "), "확인번호 전체")}>
-                              모두 복사
-                            </Button>
+                <ul className="space-y-2">
+                  {[...trip.stays]
+                    .sort((x, y) => x.checkIn.localeCompare(y.checkIn))
+                    .map((s) => {
+                      const room = roomOf(s.extras);
+                      return (
+                        <BookingCard
+                          key={s.id}
+                          summary={
+                            <>
+                              <p className="text-[15px] font-semibold text-ink">{keepParens(s.name)}</p>
+                              <p className="mt-0.5 text-[13px] text-ink-2 tabular-nums">
+                                {dateRange(s.checkIn, s.checkOut)} · {tripNights({ startDate: s.checkIn, endDate: s.checkOut })}박
+                              </p>
+                              {room ? <p className="mt-0.5 text-[13px] text-ink-2">{keepParens(room.value)}</p> : null}
+                              {s.freeCancelUntil ? <FreeCancel until={s.freeCancelUntil} today={today} /> : null}
+                            </>
+                          }
+                        >
+                          {s.confirmations.length ? (
+                            <DetailRow label="확인번호">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {s.confirmations.map((code) => (
+                                  <CopyCode key={code} code={code} label="숙소 확인번호" />
+                                ))}
+                                {s.confirmations.length > 1 ? (
+                                  <Button variant="ghost" size="sm" className="text-ink-3" onClick={() => copyWithToast(s.confirmations.join(", "), "확인번호 전체")}>
+                                    모두 복사
+                                  </Button>
+                                ) : null}
+                              </div>
+                            </DetailRow>
                           ) : null}
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
+                          <DetailRow label="결제">
+                            <button
+                              type="button"
+                              onClick={() => patch("trips", trip.id, (t) => ({ ...t, stays: t.stays.map((x) => (x.id === s.id ? { ...x, paid: !x.paid } : x)) }))}
+                              className="-my-1 inline-flex min-h-11 items-center gap-1.5 text-[13px] transition-transform active:scale-[0.98]"
+                              aria-label={`${s.name} 결제 상태 바꾸기`}
+                            >
+                              <span className={cn("font-semibold", s.paid ? "text-good" : "text-warn")}>{s.paid ? "결제 완료" : "현장 결제"}</span>
+                              <span className="text-ink-3">· 바꾸기</span>
+                            </button>
+                          </DetailRow>
+                          {s.note ? <DetailRow label="메모" stack>{keepParens(s.note)}</DetailRow> : null}
+                          <ExtrasRows extras={s.extras} skip={room?.key} today={today} />
+                          <DeleteButton label={s.name} onClick={() => removeFrom("stays", s.id, s.name)} />
+                        </BookingCard>
+                      );
+                    })}
                 </ul>
               </SheetSection>
 
               <SheetSection icon={Car} title="렌터카" empty={!trip.cars.length} onAdd={() => onAddBooking(trip, "car")}>
-                <ul className="space-y-3">
-                  {trip.cars.map((c) => (
-                    <li key={c.id} className="rounded-xl bg-surface-2/60 p-3">
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="min-w-0">
-                          <p className="text-[14px] font-semibold text-ink">{c.company}</p>
-                          {c.place ? <p className="text-[13px] text-ink-3">{c.place}</p> : null}
-                        </div>
-                        <RemoveButton label={c.company} onClick={() => removeFrom("cars", c.id, c.company)} />
-                      </div>
-                      <p className="mt-1 text-[13px] text-ink-2 tabular-nums">
-                        픽업 {formatShort(c.pickupDate)} {c.pickupTime ?? ""} → 반납 {formatShort(c.returnDate)} {c.returnTime ?? ""}
-                      </p>
-                      {c.note ? <p className="mt-1 text-[13px] text-ink-3">{c.note}</p> : null}
-                      {c.reservationNo ? (
-                        <div className="mt-2 flex items-center gap-2">
-                          <span className="text-[12px] text-ink-3">예약번호</span>
-                          <CopyCode code={c.reservationNo} label="렌터카 예약번호" />
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
+                <ul className="space-y-2">
+                  {[...trip.cars]
+                    .sort((x, y) => (x.pickupDate + (x.pickupTime ?? "")).localeCompare(y.pickupDate + (y.pickupTime ?? "")))
+                    .map((c) => (
+                      <BookingCard
+                        key={c.id}
+                        summary={
+                          <>
+                            <p className="text-[15px] font-semibold text-ink">{keepParens(c.company)}</p>
+                            <p className="mt-0.5 text-[13px] text-ink-2 tabular-nums">
+                              픽업 {formatShort(c.pickupDate)} ({weekday(c.pickupDate)}){c.pickupTime ? ` ${c.pickupTime}` : ""} → 반납 {formatShort(c.returnDate)} ({weekday(c.returnDate)})
+                              {c.returnTime ? ` ${c.returnTime}` : ""}
+                            </p>
+                            {c.place ? <p className="mt-0.5 text-[13px] text-ink-3">{keepParens(c.place)}</p> : null}
+                          </>
+                        }
+                      >
+                        {c.reservationNo ? (
+                          <DetailRow label="예약번호">
+                            <CopyCode code={c.reservationNo} label="렌터카 예약번호" />
+                          </DetailRow>
+                        ) : null}
+                        {c.note ? <DetailRow label="메모" stack>{keepParens(c.note)}</DetailRow> : null}
+                        <ExtrasRows extras={c.extras} today={today} />
+                        <DeleteButton label={c.company} onClick={() => removeFrom("cars", c.id, c.company)} />
+                      </BookingCard>
+                    ))}
                 </ul>
               </SheetSection>
 

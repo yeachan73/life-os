@@ -280,6 +280,8 @@ export interface ChecklistItem {
 
 export interface TripFlight {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (좌석 · 객실 타입 등). 화면에는 항목을 눌렀을 때만 */
+  extras?: Extras;
   airline: string;
   flightNo: string;
   date: ISODate;
@@ -294,6 +296,8 @@ export interface TripFlight {
 
 export interface TripStay {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (좌석 · 객실 타입 등). 화면에는 항목을 눌렀을 때만 */
+  extras?: Extras;
   name: string;
   checkIn: ISODate;
   checkOut: ISODate;
@@ -305,6 +309,8 @@ export interface TripStay {
 
 export interface TripCar {
   id: ID;
+  /** 정해진 칸이 없는 세부 정보 (좌석 · 객실 타입 등). 화면에는 항목을 눌렀을 때만 */
+  extras?: Extras;
   company: string;
   place?: string;
   pickupDate: ISODate;
