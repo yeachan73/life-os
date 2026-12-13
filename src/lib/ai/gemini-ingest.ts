@@ -10,7 +10,7 @@ const SYSTEM_PROMPT = `너는 개인 비서 앱 "Life OS"의 자동 수집기야
 - ADD_GIFTICON: 기프티콘·쿠폰·상품권. brand, item(상품명), amount(표시된 금액이 있을 때만), expiresAt=유효기간 마지막 날, memo(보낸 사람 등).
 - ADD_RAFFLE_EVENT: 체험단·리뷰·응모 이벤트. title, enteredAt(참여일, 모르면 오늘), announceAt(당첨자 발표일), link(URL이 보이면).
 - COMPLETE_CYCLE: 반복 관리 항목을 했다는 말(예: "머리 잘랐어"). careName은 반드시 아래 '주기 항목' 목록 중 가장 가까운 이름을 그대로 써. memo=가게 · 사람 · 스타일 등 세부 내용(있을 때만, 예: "OO헤어 · 김원장 · 펌").
-- ADD_SCHEDULE: 앞으로의 약속·병원·경조사. title, date, time(HH:mm, 있을 때만), scheduleCategory=birthday|anniversary|occasion|gathering|hospital, location, endDate(며칠 · 몇 주 이어지는 일정의 마지막 날 — 예: 조리원 2주 = 시작일+13일).
+- ADD_SCHEDULE: 앞으로의 약속·병원·경조사. title, date, time(HH:mm, 있을 때만), scheduleCategory=todo(내가 해야 할 일 · "~하기")|birthday|anniversary|occasion|gathering|hospital, location, endDate(며칠 · 몇 주 이어지는 일정의 마지막 날 — 예: 조리원 2주 = 시작일+13일).
 
 규칙:
 - 날짜는 모두 YYYY-MM-DD. 연도가 없으면 오늘 기준으로 가장 자연스러운 연도를 써.

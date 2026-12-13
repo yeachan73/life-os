@@ -68,6 +68,7 @@ export const REWARD_KINDS_BY_GROUP: Record<RewardGroup, RewardKind[]> = {
 };
 
 export const FAMILY_CATEGORY_LABEL: Record<FamilyEventCategory, string> = {
+  todo: "할 일",
   birthday: "생일",
   anniversary: "기념일",
   occasion: "경조사",
@@ -75,7 +76,7 @@ export const FAMILY_CATEGORY_LABEL: Record<FamilyEventCategory, string> = {
   hospital: "병원·검진",
 };
 
-export const FAMILY_CATEGORY_ORDER: FamilyEventCategory[] = ["birthday", "anniversary", "occasion", "gathering", "hospital"];
+export const FAMILY_CATEGORY_ORDER: FamilyEventCategory[] = ["todo", "birthday", "anniversary", "occasion", "gathering", "hospital"];
 
 export const PRIORITY_LABEL: Record<WishPriority, string> = {
   high: "꼭 필요",

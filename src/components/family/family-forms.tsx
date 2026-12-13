@@ -38,6 +38,7 @@ function Footer({ canSave, label, onDelete, deleteLabel = "삭제" }: { canSave:
 const CATEGORY_OPTIONS = FAMILY_CATEGORY_ORDER.map((v) => ({ value: v, label: FAMILY_CATEGORY_LABEL[v] }));
 
 const TEMPLATES: Record<FamilyEventCategory, string[]> = {
+  todo: [],
   birthday: ["선물 고르기", "케이크 예약", "식당 예약"],
   anniversary: ["레스토랑 예약", "선물 · 편지", "아이 돌봄 부탁"],
   occasion: ["축의금 · 부의금", "복장 준비", "교통편 확인"],

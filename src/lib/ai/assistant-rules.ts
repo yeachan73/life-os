@@ -235,6 +235,12 @@ function commandActions(q: string, s: Snapshot): IngestAction[] {
       if (keys.some((k) => n.includes(k))) out.push({ type: "CHECK_HABIT", habitTitle: h.title, date });
     }
     if (out.length) return out;
+    // 할 일 완료 — 제목에서 "하기"를 뗀 앞 두 단어가 모두 말에 있으면
+    for (const t of s.family.todos ?? []) {
+      const words = t.title.replace(/(하기|해야\s*함?)\s*$/, "").split(/\s+/).map(norm).filter((w) => w.length >= 2).slice(0, 2);
+      if (words.length && words.every((w) => n.includes(w))) out.push({ type: "LOG", entity: "familyEvents", target: t.title, date });
+    }
+    if (out.length) return out;
   }
   return parseWithRules(q, s.today, { careNames: s.care.map((c) => c.name), cardNames: s.cards.filter((c) => c.status === "active").map((c) => c.name) });
 }

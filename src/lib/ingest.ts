@@ -90,7 +90,7 @@ export interface IngestResponse {
 const EXPENSE_CATEGORIES: ExpenseCategory[] = ["food", "cafe", "transport", "shopping", "living", "health", "culture", "family", "etc"];
 const CARD_STATUSES: CardPromoStatus[] = ["active", "achieved", "cancel-wait", "cancelled"];
 const HHMM = /^\d{2}:\d{2}$/;
-const FAMILY_CATEGORIES: FamilyEventCategory[] = ["birthday", "anniversary", "occasion", "gathering", "hospital"];
+const FAMILY_CATEGORIES: FamilyEventCategory[] = ["todo", "birthday", "anniversary", "occasion", "gathering", "hospital"];
 const isDate = (v: unknown): v is ISODate => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(fromISO(v).getTime());
 const str = (v: unknown, max = 80) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 /** 측정값처럼 소수 · 음수도 되는 숫자 (문자열 "72.4"도) */
@@ -399,6 +399,8 @@ export function guessCategory(text: string): ExpenseCategory {
 }
 
 function guessScheduleCategory(text: string): FamilyEventCategory {
+  // "~하기" · "~해야 해"로 끝나면 약속이 아니라 할 일
+  if (/(하기|해야\s*(해|함|돼|된다)?|챙기기|보내기|사기|알아보기)\s*$/.test(text.trim())) return "todo";
   if (/생일|생신/.test(text)) return "birthday";
   if (/기념일|결혼기념/.test(text)) return "anniversary";
   if (/결혼식|돌잔치|장례|부고|조문|웨딩|칠순|환갑/.test(text)) return "occasion";

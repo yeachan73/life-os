@@ -232,9 +232,15 @@ export function occurrenceCount(ev: FamilyEvent, occurrence: ISODate): number {
 /** 다가오는 가족 일정 (발생일 기준 정렬) */
 export function upcomingFamilyEvents(events: FamilyEvent[], today: ISODate): { ev: FamilyEvent; date: ISODate }[] {
   return events
+    .filter((ev) => !ev.done)
     .map((ev) => ({ ev, date: eventOccurrence(ev, today) }))
     .filter((x) => eventEnd(x.ev, x.date) >= today)
     .sort((a, b) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? "")));
+}
+
+/** 아직 안 한 할 일 (날짜가 지나도 남는다) — 날짜 · 시각 순 */
+export function openTodos(events: FamilyEvent[]): FamilyEvent[] {
+  return events.filter((ev) => ev.category === "todo" && !ev.done).sort((a, b) => (a.date + (a.time ?? "")).localeCompare(b.date + (b.time ?? "")));
 }
 
 /* ───────── 꾸준함 트래커 ───────── */

@@ -56,11 +56,20 @@ export function targetOptions(spec: EntitySpec, data: AppData, parentId: string,
     return list.map((c) => ({ id: String(c.id), label: spec.describe(c) }));
   }
   const list = topList(data, spec.key as TopKey);
-  const sorted = spec.key === "expenses" ? [...list].sort((a, b) => String(b.date).localeCompare(String(a.date))) : list;
+  const sorted =
+    spec.key === "expenses"
+      ? [...list].sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      : spec.key === "familyEvents"
+        ? // 안 한 일정 · 할 일 먼저, 그다음 최근 날짜순 — AI 목록 개수 제한에 밀려 "했어"의 대상을 못 찾는 일이 없게
+          [...list].sort((a, b) => Number(!!a.done) - Number(!!b.done) || String(b.date).localeCompare(String(a.date)))
+        : list;
   return sorted.map((c) => ({ id: String(c.id), label: spec.describe(c) }));
 }
 
 const norm = (s: string) => s.replace(/[\s·()\-_,.]/g, "").toLowerCase();
+
+const core = (s: string) =>
+  norm(s.replace(/(\s*\((\d{4}-\d{2}-\d{2}|완료)\))+\s*$/g, "")).replace(/(하기|해야함?)$/, "");
 
 /** 이름 → 선택지 id. 완전 일치 → 앞부분 일치 → 포함 관계 순 */
 export function matchOption(options: Option[], name: string | undefined, redact?: (s: string) => string): string {
@@ -72,7 +81,15 @@ export function matchOption(options: Option[], name: string | undefined, redact?
     labels.find((o) => o.keys.includes(n)) ??
     labels.find((o) => o.keys.some((k) => k.startsWith(n) || n.startsWith(k))) ??
     labels.find((o) => o.keys.some((k) => n.length >= 2 && k.length >= 2 && (k.includes(n) || n.includes(k))));
-  return hit?.id ?? NONE;
+  if (hit) return hit.id;
+  // 끝의 "(날짜)" · "(완료)" · "하기"를 떼고 다시 (AI가 "구매" → "구매하기"처럼 살짝 바꿔 쓴 경우)
+  const c = core(name);
+  if (c.length < 2) return NONE;
+  const loose = options.filter((o) => {
+    const k = core(o.label);
+    return k.length >= 2 && (k === c || k.includes(c) || c.includes(k));
+  });
+  return loose.length === 1 ? loose[0].id : NONE;
 }
 
 /** 하위 항목인데 부모 이름이 없을 때: 모든 부모에서 대상을 찾는다 */
@@ -155,6 +172,12 @@ export function genericIssue(a: GenericAction, parentId: string, refId: string, 
   if (a.type === "UPDATE") {
     const blank = spec.fields.filter((f) => f.required && f.key in a.fields && (a.fields[f.key] === null || a.fields[f.key] === ""));
     if (blank.length) return `${blank.map((f) => f.label).join(" · ")}은(는) 비울 수 없어요`;
+  }
+  if (a.type === "LOG" && spec.key === "familyEvents") {
+    if (!a.date) return "날짜를 입력해주세요";
+    if (a.undo && !item.done) return "아직 완료 처리되지 않았어요";
+    if (!a.undo && item.done) return "이미 완료돼 있어요";
+    return null;
   }
   if (a.type === "LOG") {
     if (!a.date) return "날짜를 입력해주세요";
@@ -253,6 +276,14 @@ function logged(key: EntityKey, item: Item, a: Extract<GenericAction, { type: "L
         return { ...item, logs: idx < 0 ? logs : logs.filter((_, i) => i !== idx) };
       }
       return { ...item, logs: [{ id: uid(), date: d, value: a.value, note: a.note }, ...logs] };
+    }
+    case "familyEvents": {
+      if (a.undo) {
+        const rest = { ...item };
+        delete rest.doneAt;
+        return { ...rest, done: false };
+      }
+      return { ...item, done: true, doneAt: d };
     }
     default:
       return item;
@@ -361,7 +392,7 @@ export function applyGeneric(
   }
   // LOG
   st.patch(key, refId, (x) => logged(spec.key, x, a));
-  return { line: `${spec.describe(before)} ${a.undo ? "기록 취소" : (spec.log?.label ?? "기록")}`, undo: () => st.upsert(key, before) };
+  return { line: `${spec.describe(spec.key === "familyEvents" ? { ...before, done: false } : before)} ${a.undo ? (spec.key === "familyEvents" ? "완료 취소" : "기록 취소") : (spec.log?.label ?? "기록")}`, undo: () => st.upsert(key, before) };
 }
 
 /**

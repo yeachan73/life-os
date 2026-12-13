@@ -405,9 +405,12 @@ export const ENTITIES: EntitySpec[] = [
       { key: "amount", label: "예산 · 축의금", type: "money" },
       { key: "repeatYearly", label: "매년 반복", type: "bool" },
       { key: "isBig", label: "큰 행사", type: "bool" },
+      { key: "done", label: "완료", type: "bool" },
+      { key: "doneAt", label: "완료일", type: "date" },
     ],
     defaults: () => ({ category: "gathering", repeatYearly: false, isBig: false, checklist: [] }),
-    describe: (i) => withDate(i.title, i.date),
+    describe: (i) => `${withDate(i.title, i.date)}${i.done ? " (완료)" : ""}`,
+    log: { label: "완료" },
   },
   {
     key: "familyEvents.checklist",

@@ -7,7 +7,7 @@
  */
 import type { AppData, CardPromoStatus, ISODate } from "@/types";
 import { extraLabels } from "@/lib/extras";
-import { careInfo, budgetStatus, eventEnd, expenseByCategory, habitRate, habitWeekCount, habitWeekStreak, habitWeeks, hobbyLastActivity, lastDate, monthExpenses, monthlyFixedTotal, renewalInfo, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
+import { careInfo, budgetStatus, eventEnd, expenseByCategory, habitRate, habitWeekCount, habitWeekStreak, habitWeeks, hobbyLastActivity, lastDate, monthExpenses, monthlyFixedTotal, openTodos, renewalInfo, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
 import { agendaWithin, cashflowForecast, detectConflicts, idleActivities } from "@/lib/cross-domain";
 import { ageLabel, buildMilestones, currentStage, pregnancyWeek, STAGE_META } from "@/lib/family";
 import { cardPromoInfo } from "@/lib/benefits";
@@ -74,6 +74,8 @@ export interface Snapshot {
     child?: { stage: string; ageLabel: string; dueDate: ISODate; birthDate?: ISODate; pregnancyWeek?: number; daysToDue?: number };
     milestones: { key: string; title: string; kind: string; date: ISODate; deadline?: ISODate; status: string; scheduled: boolean; time?: string }[];
     events: { title: string; category: string; date: ISODate; endDate?: ISODate; time?: string; days: number; pendingChecklist: number }[];
+    /** 아직 안 한 할 일 (날짜가 지난 것 포함, days < 0이면 밀린 것) */
+    todos?: { title: string; date: ISODate; days: number }[];
   };
   growth: { habits: SnapHabit[]; hobbies: SnapHobby[]; idle: { name: string; kind: "habit" | "hobby"; idleDays: number }[] };
   /** AI 비서 전용: 종류별 지금 있는 항목의 한 줄 설명 (추가 · 수정 · 삭제 · 기록 대상 지정용, lib/ai/generic-actions) */
@@ -182,6 +184,9 @@ export function buildSnapshot(data: AppData, today: ISODate): Snapshot {
           days: diffDays(today, date),
           pendingChecklist: ev.checklist.filter((c) => !c.done).length,
         })),
+      todos: openTodos(data.familyEvents)
+        .slice(0, 30)
+        .map((ev) => ({ title: ev.title, date: ev.date, days: diffDays(today, ev.date) })),
     },
     growth: {
       habits: data.habits.map((h) => ({

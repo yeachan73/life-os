@@ -263,10 +263,16 @@ function ChildTracker({ onEditChild }: { onEditChild: () => void }) {
 /* ───────── 가족 일정 · 경조사 ───────── */
 
 function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: string; onEdit: () => void; past?: boolean }) {
-  const { today, toggleFamilyChecklist, patch, data } = useLife();
+  const { today, toggleFamilyChecklist, toggleEventDone, patch, data } = useLife();
   const end = eventEnd(ev, date);
   const ongoing = end !== date && date <= today && today <= end;
   const days = ongoing ? 0 : diffDays(today, date);
+  const isTodo = ev.category === "todo";
+  const finished = !!ev.done;
+  const toggleDone = () => {
+    const nowDone = toggleEventDone(ev.id);
+    toast.success(nowDone ? `'${ev.title}' 완료` : "완료를 취소했어요", nowDone ? { action: { label: "되돌리기", onClick: () => toggleEventDone(ev.id) } } : undefined);
+  };
   const done = ev.checklist.filter((c) => c.done).length;
   const total = ev.checklist.length;
   const [open, setOpen] = useState(!past && days <= 7 && total > 0 && done < total);
@@ -283,15 +289,25 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
   };
 
   return (
-    <article className={cn("min-w-0 rounded-2xl card-soft", past && "opacity-70")}>
+    <article className={cn("min-w-0 rounded-2xl card-soft", (past || finished) && "opacity-70")}>
       <div className="flex gap-3 p-4">
         <div
           className={cn(
             "flex w-16 shrink-0 flex-col items-center justify-center rounded-xl py-2.5",
-            days === 0 ? "bg-gradient-brand text-white" : days > 0 && days <= 7 ? "bg-brand-soft text-brand" : "bg-surface-2 text-ink-2",
+            finished
+              ? "bg-good-soft text-good"
+              : isTodo && days < 0
+                ? "bg-warn-soft text-warn"
+                : days === 0
+                  ? "bg-gradient-brand text-white"
+                  : days > 0 && days <= 7
+                    ? "bg-brand-soft text-brand"
+                    : "bg-surface-2 text-ink-2",
           )}
         >
-          <span className="text-[16px] leading-none font-bold tabular-nums">{ongoing ? "진행 중" : dDay(date, today)}</span>
+          <span className="text-[16px] leading-none font-bold tabular-nums">
+            {finished ? "완료" : ongoing ? "진행 중" : isTodo && days < 0 ? `${-days}일 지남` : dDay(date, today)}
+          </span>
           <span className="mt-1 text-[11px] font-medium tabular-nums opacity-80">{formatMD(date, false)}</span>
         </div>
         <div className="min-w-0 flex-1">
@@ -312,8 +328,22 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
                   </Pill>
                 ) : null}
               </div>
-              <h3 className="mt-1.5 text-[16px] leading-snug font-bold text-ink">{keepParens(ev.title)}</h3>
+              <h3 className={cn("mt-1.5 text-[16px] leading-snug font-bold", finished ? "text-ink-3 line-through decoration-ink-3/40" : "text-ink")}>{keepParens(ev.title)}</h3>
             </div>
+            {isTodo || finished ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={finished}
+                aria-label={`${ev.title} 완료`}
+                onClick={toggleDone}
+                className="-mt-2 flex size-11 shrink-0 items-center justify-center transition-transform active:scale-[0.94]"
+              >
+                <span className={cn("flex size-[22px] items-center justify-center rounded-full border-[1.5px] transition-colors", finished ? "border-good bg-good text-white" : "border-input")}>
+                  {finished ? <Check strokeWidth={2.5} className="size-3" /> : null}
+                </span>
+              </button>
+            ) : null}
             <DetailButton entity="familyEvents" item={ev} className="-mt-1" />
             <Button variant="ghost" size="icon" aria-label={`${ev.title} 수정`} className="-mt-2 -mr-2 text-ink-3" onClick={onEdit}>
               <Pencil strokeWidth={1.75} className="size-[18px]" />
@@ -353,7 +383,7 @@ function EventCard({ ev, date, onEdit, past = false }: { ev: FamilyEvent; date: 
         </div>
       </div>
 
-      <div className="border-t border-line">
+      <div className={cn("border-t border-line", isTodo && !total && "hidden")}>
         <button
           type="button"
           aria-expanded={open}
@@ -425,11 +455,15 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
   const [showPast, setShowPast] = useState(false);
   const withDate = data.familyEvents.map((ev) => ({ ev, date: eventOccurrence(ev, today) }));
   const filtered = withDate.filter((x) => filter === "all" || x.ev.category === filter);
-  const upcoming = filtered.filter((x) => eventEnd(x.ev, x.date) >= today).sort((a, b) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? "")));
-  const past = filtered.filter((x) => eventEnd(x.ev, x.date) < today).sort((a, b) => b.date.localeCompare(a.date));
+  const byTime = (a: { ev: FamilyEvent; date: string }, b: { ev: FamilyEvent; date: string }) => (a.date + (a.ev.time ?? "")).localeCompare(b.date + (b.ev.time ?? ""));
+  // 안 한 할 일은 날짜가 지나도 '할 일'에 남는다. 완료한 것은 지난 일정으로
+  const isOpen = (x: { ev: FamilyEvent; date: string }) => !x.ev.done && (x.ev.category === "todo" || eventEnd(x.ev, x.date) >= today);
+  const todos = filtered.filter((x) => x.ev.category === "todo" && !x.ev.done).sort(byTime);
+  const upcoming = filtered.filter((x) => x.ev.category !== "todo" && isOpen(x)).sort(byTime);
+  const past = filtered.filter((x) => !isOpen(x)).sort((a, b) => (b.ev.doneAt ?? b.date).localeCompare(a.ev.doneAt ?? a.date));
   const options: { value: Filter; label: string; count: number }[] = [
-    { value: "all", label: "전체", count: withDate.filter((x) => eventEnd(x.ev, x.date) >= today).length },
-    ...FAMILY_CATEGORY_ORDER.map((k) => ({ value: k as Filter, label: FAMILY_CATEGORY_LABEL[k], count: withDate.filter((x) => x.ev.category === k && eventEnd(x.ev, x.date) >= today).length })),
+    { value: "all", label: "전체", count: withDate.filter(isOpen).length },
+    ...FAMILY_CATEGORY_ORDER.map((k) => ({ value: k as Filter, label: FAMILY_CATEGORY_LABEL[k], count: withDate.filter((x) => x.ev.category === k && isOpen(x)).length })),
   ];
   const groups = new Map<string, typeof upcoming>();
   for (const x of upcoming) groups.set(x.date.slice(0, 7), [...(groups.get(x.date.slice(0, 7)) ?? []), x]);
@@ -439,7 +473,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
       <div className="flex min-h-11 items-center justify-between gap-2">
         <h2 id="family-events-title" className="flex items-center gap-2 text-[16px] font-bold text-ink">
           <Gift strokeWidth={1.75} className="size-[18px] text-ink-3" />
-          가족 일정 · 경조사
+          할 일 · 가족 일정
         </h2>
         <Button variant="ghost" size="sm" className="text-ink-3" onClick={() => onAdd(filter === "all" ? undefined : filter)}>
           <Plus strokeWidth={1.75} />
@@ -447,7 +481,19 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
         </Button>
       </div>
       <FilterChips label="가족 일정 분류" options={options} value={filter} onChange={setFilter} />
-      {upcoming.length === 0 ? (
+      {todos.length ? (
+        <div>
+          <h3 className="mb-2 text-[13px] font-semibold text-ink-3">
+            할 일 <span className="tabular-nums">{todos.length}</span>
+          </h3>
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+            {todos.map(({ ev, date }) => (
+              <EventCard key={ev.id} ev={ev} date={date} onEdit={() => onEdit(ev)} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {upcoming.length === 0 && todos.length === 0 ? (
         <div className="rounded-2xl card-soft">
           <EmptyState
             icon={CalendarDays}
@@ -461,7 +507,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
             }
           />
         </div>
-      ) : (
+      ) : upcoming.length === 0 ? null : (
         <div className="space-y-5">
           {[...groups.entries()].map(([month, list]) => (
             <div key={month}>
@@ -480,7 +526,7 @@ function FamilyEventsSection({ onEdit, onAdd }: { onEdit: (ev: FamilyEvent) => v
       {past.length ? (
         <div>
           <Button variant="ghost" className="-ml-2 text-ink-3" aria-expanded={showPast} onClick={() => setShowPast((v) => !v)}>
-            지난 일정 <span className="tabular-nums">{past.length}</span>
+            지난 일정 · 완료 <span className="tabular-nums">{past.length}</span>
             <ChevronDown strokeWidth={1.75} className={cn("transition-transform", showPast && "rotate-180")} />
           </Button>
           {showPast ? (

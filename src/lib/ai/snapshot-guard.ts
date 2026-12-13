@@ -41,7 +41,7 @@ export function coerceSnapshot(raw: unknown): (Partial<Snapshot> & Pick<Snapshot
     conflicts: arr(s.conflicts) as Snapshot["conflicts"],
     agenda: arr(s.agenda) as Snapshot["agenda"],
     trips: arr(s.trips) as Snapshot["trips"],
-    family: { child: family.child as Snapshot["family"]["child"], milestones: arr(family.milestones) as Snapshot["family"]["milestones"], events: arr(family.events) as Snapshot["family"]["events"] },
+    family: { child: family.child as Snapshot["family"]["child"], milestones: arr(family.milestones) as Snapshot["family"]["milestones"], events: arr(family.events) as Snapshot["family"]["events"], todos: arr(family.todos) as NonNullable<Snapshot["family"]["todos"]> },
     growth: {
       habits: arr(growth.habits).map((h) => ({ weeks: [], weekdayCounts: [0, 0, 0, 0, 0, 0, 0], ...obj(h) })) as unknown as Snapshot["growth"]["habits"],
       hobbies: arr(growth.hobbies).map((h) => ({ weekdayCounts: [0, 0, 0, 0, 0, 0, 0], ...obj(h) })) as unknown as Snapshot["growth"]["hobbies"],

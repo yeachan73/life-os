@@ -122,6 +122,7 @@ export function getAllTimelineEvents(
     if (t.startDate <= to && t.endDate >= from) out.push(tripEvent(t));
   }
   for (const ev of data.familyEvents) {
+    if (ev.done) continue;
     const date = eventOccurrence(ev, from);
     if (date <= to && eventEnd(ev, date) >= from) out.push(familyEvent(ev, date));
   }

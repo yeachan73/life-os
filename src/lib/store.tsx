@@ -69,6 +69,8 @@ interface LifeStore {
   /* 도메인 액션 */
   completeCare: (id: ID) => CareItem | undefined;
   toggleFamilyChecklist: (eventId: ID, itemId: ID) => void;
+  /** 일정 · 할 일 완료 토글. 완료로 바뀌면 true */
+  toggleEventDone: (eventId: ID) => boolean;
   toggleHabit: (habitId: ID) => boolean;
   toggleRoutine: (routineId: ID) => boolean;
   addHealthRecord: (metricId: ID, date: ISODate, value: number) => void;
@@ -367,6 +369,21 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
     [patch, today],
   );
 
+  const toggleEventDone = useCallback(
+    (eventId: ID) => {
+      const ev = dataRef.current.familyEvents.find((x) => x.id === eventId);
+      const done = ev ? !ev.done : false;
+      patch("familyEvents", eventId, (x) => {
+        if (done) return { ...x, done: true, doneAt: today };
+        const rest = { ...x };
+        delete rest.doneAt;
+        return { ...rest, done: false };
+      });
+      return done;
+    },
+    [patch, today],
+  );
+
   const toggleRoutine = useCallback(
     (routineId: ID) => {
       const r = dataRef.current.routines.find((x) => x.id === routineId);
@@ -603,6 +620,7 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       setProfile,
       completeCare,
       toggleFamilyChecklist,
+      toggleEventDone,
       toggleHabit,
       toggleRoutine,
       addHealthRecord,
@@ -648,6 +666,7 @@ export function LifeStoreProvider({ children }: { children: React.ReactNode }) {
       setProfile,
       completeCare,
       toggleFamilyChecklist,
+      toggleEventDone,
       toggleHabit,
       toggleRoutine,
       addHealthRecord,

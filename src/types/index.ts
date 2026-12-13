@@ -344,7 +344,8 @@ export interface Trip {
 
 /* ───────────────────────── 가족 · 육아 ───────────────────────── */
 
-export type FamilyEventCategory = "birthday" | "anniversary" | "occasion" | "gathering" | "hospital";
+/** todo: 날짜가 있는 할 일 (예: "포인트 연장하기") — 완료할 때까지 지나도 남아 있다 */
+export type FamilyEventCategory = "todo" | "birthday" | "anniversary" | "occasion" | "gathering" | "hospital";
 
 /** 가족 일정 · 경조사 */
 export interface FamilyEvent {
@@ -369,6 +370,9 @@ export interface FamilyEvent {
   checklist: ChecklistItem[];
   /** 같은 대상의 주기 항목 (예: 치과 예약 ↔ 치과 스케일링 주기) — 제안 병합에 사용 */
   careId?: ID;
+  /** 했음 (할 일 체크 · AI 비서에게 "했어"라고 말하면) */
+  done?: boolean;
+  doneAt?: ISODate;
 }
 
 /** 아이 생애주기 트래커 기준 정보 */

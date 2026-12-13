@@ -12,9 +12,9 @@ import { MailFeed } from "@/components/mail/mail-feed";
 import { useShellActions } from "@/components/shell-actions";
 import { markGuideSeen, useGuideSeen } from "@/lib/guide-seen";
 import { agendaWithin, type TimelineSource } from "@/lib/cross-domain";
-import { budgetStatus, careInfo, habitWeekCount, sortCareByUrgency, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
+import { budgetStatus, careInfo, habitWeekCount, openTodos, sortCareByUrgency, upcomingFamilyEvents, upcomingTrips } from "@/lib/domain";
 import { ageLabel, pregnancyWeek } from "@/lib/family";
-import { dDay, formatMD, greeting } from "@/lib/date";
+import { dDay, diffDays, formatMD, greeting } from "@/lib/date";
 import { useLife } from "@/lib/store";
 import { cn, formatWon, formatWonCompact } from "@/lib/utils";
 
@@ -122,20 +122,50 @@ function CheckRow({ checked, label, meta, onToggle }: { checked: boolean; label:
 const TODAY_PREVIEW = 6;
 
 function TodayCard() {
-  const { data, today, toggleRoutine, toggleHabit } = useLife();
+  const { data, today, toggleRoutine, toggleHabit, toggleEventDone } = useLife();
   const [expanded, setExpanded] = useState(false);
-  const events = agendaWithin(data, today, 0).filter((e) => e.date === today);
+  // 할 일은 아래 체크 목록에 (일정 줄에는 약속만)
+  const todoIds = new Set(data.familyEvents.filter((e) => e.category === "todo").map((e) => e.id));
+  const events = agendaWithin(data, today, 0).filter((e) => e.date === today && !(e.source === "family" && todoIds.has(e.key.split(":")[1])));
+  // 오늘까지의 안 한 할 일(밀린 것 포함) + 오늘 끝낸 할 일
+  const todos = [...openTodos(data.familyEvents).filter((e) => e.date <= today), ...data.familyEvents.filter((e) => e.category === "todo" && e.done && e.doneAt === today)];
   // 때가 된 관리 3개 + 오늘 끝낸 것(완료로 남겨 보여준다)
   const care = [
     ...sortCareByUrgency(data.careItems, today).filter((c) => c.lastDoneAt !== today && careInfo(c, today).status !== "ok").slice(0, 3),
     ...data.careItems.filter((c) => c.lastDoneAt === today),
   ].slice(0, 5);
   // 처음 열었을 때 이미 한 것만 아래로 — 지금 체크한 항목이 자리를 옮겨 사라지지 않게
-  const [doneAtOpen] = useState(() => new Set([...data.routines.filter((r) => r.log.includes(today)).map((r) => r.id), ...data.habits.filter((h) => h.checkIns.includes(today)).map((h) => h.id)]));
+  const [doneAtOpen] = useState(
+    () =>
+      new Set([
+        ...data.routines.filter((r) => r.log.includes(today)).map((r) => r.id),
+        ...data.habits.filter((h) => h.checkIns.includes(today)).map((h) => h.id),
+        ...data.familyEvents.filter((e) => e.done).map((e) => e.id),
+      ]),
+  );
   // 이번 주 목표를 이미 채운 습관은 오늘 목록에서 뺀다 (오늘 체크한 건 남겨서 완료로 보인다)
   const habits = data.habits.filter((h) => h.checkIns.includes(today) || habitWeekCount(h, today) < h.weeklyTarget);
   type Row = { key: string; done: boolean; node: React.ReactNode };
   const checks: Row[] = [
+    ...todos.map((e) => {
+      const done = !!e.done;
+      const late = diffDays(e.date, today);
+      return {
+        key: e.id,
+        done,
+        node: (
+          <CheckRow
+            key={e.id}
+            checked={done}
+            label={e.title}
+            meta={!done && late > 0 ? late + "일 지남" : "할 일"}
+            onToggle={() => {
+              if (toggleEventDone(e.id)) toast.success("'" + e.title + "' 완료", { action: { label: "되돌리기", onClick: () => toggleEventDone(e.id) } });
+            }}
+          />
+        ),
+      };
+    }),
     ...data.routines.map((r) => {
       const done = r.log.includes(today);
       return {
