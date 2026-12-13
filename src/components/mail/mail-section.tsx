@@ -33,7 +33,7 @@ export function MailSection() {
         Gmail 연동
       </h3>
       <p className="text-[13px] leading-relaxed text-ink-3">
-        호텔 · 항공 예약은 여행에, 병원 · 모임 예약과 캘린더 초대는 일정에, 멤버십 포인트 안내는 멤버십에 자동으로 넣어요. 광고 · 소셜 메일은 보내지 않고, 반영한 내용은 홈에서 확인하고 되돌릴 수 있어요.
+        호텔 · 항공 예약은 여행에, 병원 · 모임 예약과 캘린더 초대는 일정에, 멤버십 포인트 안내는 멤버십에 자동으로 넣어요. 본문뿐 아니라 PDF · 사진 첨부(e-티켓 · 바우처 · 여정표)도 읽어요. 광고 · 소셜 메일은 보내지 않고, 반영한 내용은 홈에서 확인하고 되돌릴 수 있어요.
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-ink-2">
         {STEPS.map((s) => (

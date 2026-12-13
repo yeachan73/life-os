@@ -13,6 +13,7 @@ export function gmailAppsScript(origin: string): string {
  *     → 지난 하루치 메일을 처리하고, 이후 15분마다 자동으로 돌아요.
  *  지난 2주 메일도 넣고 싶으면 backfill 을 한 번 실행하세요.
  *
+ * 본문과 함께 PDF · 사진 첨부(e-티켓 · 바우처 · 여정표 등)도 보내 AI가 읽어요.
  * 광고 · 소셜 · 포럼 탭 메일은 보내지 않아요. 반영된 메일에는 '구슬' 라벨이 붙어요.
  */
 const ENDPOINT = '${origin}/api/mail/ingest';
@@ -20,6 +21,12 @@ const LABEL = '구슬';
 const SKIP = '-in:chats -in:sent -in:drafts -in:spam -category:promotions -category:social -category:forums';
 const MAX_PER_RUN = 15;
 const DAY = 24 * 3600 * 1000;
+/** 첨부는 합쳐서 이만큼까지 (서버 요청 한도 4.5MB · base64로 4/3배) */
+const ATTACH_BUDGET = 3000000;
+const MAX_FILES = 5;
+/** 이보다 작은 사진은 로고 · 서명 이미지로 보고 건너뛴다 */
+const MIN_IMAGE = 20000;
+const READABLE = /^(application\\/pdf|image\\/(jpeg|png|webp|heic|heif))$/i;
 
 function setup() {
   ScriptApp.getProjectTriggers()
@@ -83,15 +90,28 @@ function run_(days, limit) {
 function send_(m, secret) {
   let body = m.getPlainBody() || '';
   const attachments = [];
+  const skipped = [];
+  let budget = ATTACH_BUDGET;
   m.getAttachments({ includeInlineImages: false }).forEach(function (a) {
     const name = a.getName() || '';
-    const type = a.getContentType() || '';
-    if (/\\.pkpass$/i.test(name) && a.getSize() < 2000000) {
-      attachments.push({ name: name, mimeType: type, data: Utilities.base64Encode(a.getBytes()) });
-    } else if (/\\.ics$/i.test(name) || type.indexOf('text/calendar') === 0) {
+    let type = (a.getContentType() || '').toLowerCase();
+    if (/\\.pdf$/i.test(name)) type = 'application/pdf';
+    const size = a.getSize();
+    if (/\\.ics$/i.test(name) || type.indexOf('text/calendar') === 0) {
       body += '\\n\\n[캘린더 첨부]\\n' + a.getDataAsString().slice(0, 4000);
+      return;
     }
+    const pkpass = /\\.pkpass$/i.test(name);
+    if (!pkpass && !READABLE.test(type)) return;
+    if (!pkpass && type.indexOf('image/') === 0 && size < MIN_IMAGE) return;
+    if (attachments.length >= MAX_FILES || size > budget) {
+      skipped.push(name + ' (' + Math.round(size / 1024) + 'KB)');
+      return;
+    }
+    budget -= size;
+    attachments.push({ name: name, mimeType: pkpass ? 'application/vnd.apple.pkpass' : type, data: Utilities.base64Encode(a.getBytes()) });
   });
+  if (skipped.length) body += '\\n\\n[너무 커서 보내지 못한 첨부] ' + skipped.join(', ');
   const payload = {
     id: m.getId(),
     from: m.getFrom(),

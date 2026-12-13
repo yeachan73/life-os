@@ -2,7 +2,7 @@ import { envModel, isGeminiConfigured } from "@/lib/ai/gemini-core";
 import { resolveModel } from "@/lib/ai/models";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { applyMailActions } from "@/lib/mail/apply";
-import { extractMail, type MailExtract } from "@/lib/mail/extract";
+import { extractMail, type MailExtract, type MailFile } from "@/lib/mail/extract";
 import { bearerSecret } from "@/lib/wallet/auth";
 import { applyWalletCard, summarizeCard, type WalletCard } from "@/lib/wallet/card";
 import { anonClient, DocError, editDoc, saveWalletLink } from "@/lib/wallet/db";
@@ -21,6 +21,13 @@ const UNDO_DAYS = 14;
 const kstToday = () => new Date(Date.now() + 9 * 3600_000).toISOString().slice(0, 10);
 const str = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+/** AI가 읽을 수 있는 첨부인지 — 이름 · 형식 표시는 믿지 않고 파일 앞부분으로 판단 */
+function fileKind(bytes: Uint8Array): string | undefined {
+  if (Buffer.from(bytes.subarray(0, 1024)).includes("%PDF-")) return "application/pdf";
+  const t = sniff(bytes);
+  return t === "png" || t === "jpeg" || t === "webp" || t === "heic" ? `image/${t}` : undefined;
+}
+
 export interface MailIngestResponse {
   status: "applied" | "review" | "skipped" | "duplicate";
   summary: string;
@@ -35,6 +42,7 @@ export interface MailIngestResponse {
  * 1) Gemini가 예약 · 일정 · 멤버십 메일을 범용 액션으로 바꾼다 (광고 · 인증번호 등은 skipped)
  * 2) 서버가 바로 문서에 반영 (lib/mail/apply — 여행은 날짜로 찾아 넣고, 같은 예약은 고친다)
  * 3) mailLog에 기록 — 앱 홈의 '메일에서 가져온 소식'에서 확인 · 되돌리기
+ * body.attachments: PDF · 사진(e-티켓 · 바우처 · 여정표)은 Gemini가 본문과 함께 읽는다.
  * 첨부한 애플 월렛 멤버십 패스(.pkpass)는 멤버십 등급 · 포인트에 반영하고 자동 갱신에 등록한다.
  */
 export async function POST(request: Request) {
@@ -59,11 +67,17 @@ export async function POST(request: Request) {
   };
   if (!mail.id || (!mail.body && !mail.subject)) return Response.json({ error: "메일 id와 본문이 필요해요" }, { status: 400 });
 
-  // 첨부한 멤버십 패스 (탑승권 · 입장권 패스는 메일 본문으로 충분하다)
+  // 첨부: PDF · 사진은 AI가 읽고, 멤버십 패스는 멤버십에 (탑승권 · 입장권 패스는 메일 본문으로 충분하다)
   const passes: { card: WalletCard; link?: WalletLink }[] = [];
-  for (const att of Array.isArray(b.attachments) ? (b.attachments as Record<string, unknown>[]).slice(0, 5) : []) {
+  const files: MailFile[] = [];
+  for (const att of Array.isArray(b.attachments) ? (b.attachments as Record<string, unknown>[]).slice(0, 6) : []) {
     if (typeof att?.data !== "string") continue;
     const bytes = new Uint8Array(Buffer.from(att.data, "base64"));
+    const kind = fileKind(bytes);
+    if (kind) {
+      files.push({ name: str(att.name, 120), mimeType: kind, data: att.data });
+      continue;
+    }
     if (sniff(bytes) !== "pkpass") continue;
     try {
       const p = await parsePkpass(bytes);
@@ -88,7 +102,7 @@ export async function POST(request: Request) {
 
     let extract: MailExtract;
     try {
-      extract = await extractMail(mail, doc, today, resolveModel(process.env.MAIL_MODEL, "fast", envModel()));
+      extract = await extractMail({ ...mail, files }, doc, today, resolveModel(process.env.MAIL_MODEL, "fast", envModel()));
     } catch (error) {
       console.warn("[mail] gemini failed:", error);
       return Response.json({ error: "메일을 읽지 못했어요. 잠시 뒤 다시 시도해주세요." }, { status: 502 });

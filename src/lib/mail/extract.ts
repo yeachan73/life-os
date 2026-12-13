@@ -1,6 +1,6 @@
 import "server-only";
 import type { AppData, ISODate } from "@/types";
-import { callGeminiJSON } from "@/lib/ai/gemini-core";
+import { callGeminiJSON, type GeminiPart } from "@/lib/ai/gemini-core";
 import { entityCatalogText, entitySpec } from "@/lib/ai/entities";
 import { buildEntityIndex, type GenericAction } from "@/lib/ai/generic-actions";
 import { sanitizeActions } from "@/lib/ingest";
@@ -13,6 +13,14 @@ export interface MailInput {
   /** 받은 시각 (ISO) */
   date?: string;
   body: string;
+  /** AI가 함께 읽을 첨부 (PDF · 사진, base64) */
+  files?: MailFile[];
+}
+
+export interface MailFile {
+  name: string;
+  mimeType: string;
+  data: string;
 }
 
 export interface MailExtract {
@@ -50,6 +58,7 @@ const SYSTEM = `너는 개인 대시보드 "구슬"의 메일 비서야. 사용�
 - 메일에 실제로 적힌 값만. 보이지 않는 날짜 · 시간 · 번호를 지어내지 마. 날짜는 YYYY-MM-DD, 시각은 24시간 HH:mm (현지 시각 그대로).
 - 연도가 없으면 메일 받은 날 이후로 가장 가까운 날짜.
 - 예약자 이름 · 전화번호 · 카드번호 · 주소 같은 개인 정보는 넣지 마. 예약 · 확인번호는 confirmations · pnr · reservationNo 칸에만.
+- 첨부파일(PDF · 사진)도 메일의 일부야. e-티켓 · 여정표 · 바우처 · 예약 확인서처럼 본문엔 "첨부 확인"만 있고 내용이 첨부에만 있으면 첨부에서 읽어. 본문과 첨부가 다르면 더 자세한 쪽을 따르고, 광고 전단 · 약관 · 영수증 첨부는 무시해.
 - 칸이 없는 유용한 정보(객실 타입, 조식 포함, 터미널, 좌석 등)는 extras에 짧은 라벨로 (예: {key:"객실", value:"킹 디럭스"}).
 - summary는 앱 알림에 보일 한 줄 (예: "힐튼 도쿄 1/10~1/13 예약 확정", "대한항공 KE703 인천→나리타 1/10"). relevant=false여도 메일이 무엇인지 짧게.
 - value는 항상 문자열 ("true", "120000", "2027-01-10").`;
@@ -109,13 +118,16 @@ export async function extractMail(mail: MailInput, data: AppData, today: ISODate
     "",
     "본문:",
     cleanBody(mail.body),
+    ...(mail.files?.length ? ["", `첨부 ${mail.files.length}개 (이어지는 파일 순서대로): ${mail.files.map((f) => f.name || f.mimeType).join(", ")}`] : []),
   ].join("\n");
+  const parts: GeminiPart[] = [{ text: prompt }, ...(mail.files ?? []).map((f) => ({ inlineData: { mimeType: f.mimeType, data: f.data } }))];
   const out = await callGeminiJSON<Raw>({
     model,
     system: `${SYSTEM}\n\n데이터 종류 (entity [이름 / 탭] (부모): 필드키(라벨: 타입), * = 추가할 때 필수):\n${CATALOG}\n\n지금 앱에 있는 항목 (target · parent는 이 문자열 그대로):\n${JSON.stringify(mailIndex(data, today))}`,
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    contents: [{ role: "user", parts }],
     temperature: 0.1,
-    timeoutMs: 40_000,
+    // PDF · 사진이 있으면 읽는 데 더 걸린다
+    timeoutMs: mail.files?.length ? 75_000 : 40_000,
     schema: SCHEMA,
   });
   const raw = [
