@@ -12,6 +12,7 @@ const STEPS = [
   "아래 [스크립트 복사]를 누르고, script.google.com에서 새 프로젝트를 만들어 붙여넣고 저장해요.",
   "왼쪽 톱니(프로젝트 설정) › 스크립트 속성에 GUSEUL_SECRET = 연동 키(단축어와 같은 WALLET_IMPORT_SECRET 값)를 넣어요.",
   "위쪽 함수 목록에서 setup을 고르고 [실행] → 구글 권한을 허용해요. 이후 15분마다 알아서 돌아요.",
+  "예전에 메일로 받은 멤버십 패스도 넣으려면 함수 importPasses를 한 번 [실행]해요.",
 ];
 
 /** 설정 › Gmail 연동: Apps Script 안내 + 최근 처리 시각 */
@@ -33,7 +34,7 @@ export function MailSection() {
         Gmail 연동
       </h3>
       <p className="text-[13px] leading-relaxed text-ink-3">
-        호텔 · 항공 예약은 여행에, 병원 · 모임 예약과 캘린더 초대는 일정에, 멤버십 포인트 안내는 멤버십에 자동으로 넣어요. 본문뿐 아니라 PDF · 사진 첨부(e-티켓 · 바우처 · 여정표)도 읽어요. 광고 · 소셜 메일은 보내지 않고, 반영한 내용은 홈에서 확인하고 되돌릴 수 있어요.
+        호텔 · 항공 예약은 여행에, 병원 · 모임 예약과 캘린더 초대는 일정에, 멤버십 포인트 안내는 멤버십에 자동으로 넣어요. 본문뿐 아니라 PDF · 사진 첨부(e-티켓 · 바우처 · 여정표)도 읽고, 애플 월렛 멤버십 패스(.pkpass)가 첨부되면 멤버십에 등록해요. 광고 · 소셜 메일은 보내지 않고, 반영한 내용은 홈에서 확인하고 되돌릴 수 있어요.
       </p>
       <ol className="list-decimal space-y-1 pl-5 text-[13px] leading-relaxed text-ink-2">
         {STEPS.map((s) => (

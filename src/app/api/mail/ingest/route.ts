@@ -4,9 +4,10 @@ import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { applyMailActions } from "@/lib/mail/apply";
 import { extractMail, type MailExtract, type MailFile } from "@/lib/mail/extract";
 import { bearerSecret } from "@/lib/wallet/auth";
-import { applyWalletCard, summarizeCard, type WalletCard } from "@/lib/wallet/card";
+import { applyWalletCard, matchReward, summarizeCard, type WalletCard } from "@/lib/wallet/card";
 import { anonClient, DocError, editDoc, saveWalletLink } from "@/lib/wallet/db";
-import { parsePkpass, sniff, type WalletLink } from "@/lib/wallet/pkpass";
+import { parsePassFiles, sniff, type WalletLink } from "@/lib/wallet/pkpass";
+import { freshestPass } from "@/lib/wallet/sync";
 import { uid } from "@/lib/utils";
 import type { AppData, MailLogEntry } from "@/types";
 
@@ -43,7 +44,9 @@ export interface MailIngestResponse {
  * 2) 서버가 바로 문서에 반영 (lib/mail/apply — 여행은 날짜로 찾아 넣고, 같은 예약은 고친다)
  * 3) mailLog에 기록 — 앱 홈의 '메일에서 가져온 소식'에서 확인 · 되돌리기
  * body.attachments: PDF · 사진(e-티켓 · 바우처 · 여정표)은 Gemini가 본문과 함께 읽는다.
- * 첨부한 애플 월렛 멤버십 패스(.pkpass)는 멤버십 등급 · 포인트에 반영하고 자동 갱신에 등록한다.
+ * 첨부한 애플 월렛 멤버십 패스(.pkpass · 여러 장 묶음 .pkpasses)는 멤버십에 반영하고 자동 갱신에 등록한다.
+ *   예전 메일의 패스는 회사 서버에서 지금 것을 받아 쓰고, 못 받으면 더 최근에 갱신된 포인트 · 등급은 그대로 둔다.
+ * body.passOnly: 지난 메일의 패스만 다시 가져오기 (Apps Script importPasses) — AI는 부르지 않는다.
  */
 export async function POST(request: Request) {
   const secret = bearerSecret(request);
@@ -65,27 +68,33 @@ export async function POST(request: Request) {
     date: str(b.date, 40) || undefined,
     body: str(b.body, 60_000),
   };
-  if (!mail.id || (!mail.body && !mail.subject)) return Response.json({ error: "메일 id와 본문이 필요해요" }, { status: 400 });
+  const passOnly = b.passOnly === true;
+  if (!mail.id || (!passOnly && !mail.body && !mail.subject)) return Response.json({ error: "메일 id와 본문이 필요해요" }, { status: 400 });
 
   // 첨부: PDF · 사진은 AI가 읽고, 멤버십 패스는 멤버십에 (탑승권 · 입장권 패스는 메일 본문으로 충분하다)
-  const passes: { card: WalletCard; link?: WalletLink }[] = [];
+  const passes: { card: WalletCard; link?: WalletLink; lastModified: string | null }[] = [];
   const files: MailFile[] = [];
   for (const att of Array.isArray(b.attachments) ? (b.attachments as Record<string, unknown>[]).slice(0, 6) : []) {
     if (typeof att?.data !== "string") continue;
     const bytes = new Uint8Array(Buffer.from(att.data, "base64"));
     const kind = fileKind(bytes);
-    if (kind) {
+    if (kind && !passOnly) {
       files.push({ name: str(att.name, 120), mimeType: kind, data: att.data });
       continue;
     }
     if (sniff(bytes) !== "pkpass") continue;
     try {
-      const p = await parsePkpass(bytes);
-      if (p.style === "storeCard" || p.style === "generic") passes.push({ card: p.card, link: p.link });
+      for (const p of await parsePassFiles(bytes)) {
+        if (p.style !== "storeCard" && p.style !== "generic") continue;
+        if (passes.some((x) => x.card.walletKey && x.card.walletKey === p.card.walletKey)) continue;
+        // 지난 메일의 패스일 수 있다 → 회사 서버에 지금 것이 있으면 그걸로
+        passes.push(p.link ? await freshestPass(p.card, p.link) : { card: p.card, lastModified: null });
+      }
     } catch (error) {
       console.warn("[mail] pkpass parse failed:", error);
     }
   }
+  if (passOnly && !passes.length) return Response.json({ status: "skipped", summary: "멤버십 패스 없음", lines: [] } satisfies MailIngestResponse);
 
   const sb = anonClient();
   const today = kstToday();
@@ -98,28 +107,41 @@ export async function POST(request: Request) {
     });
     const doc = snapshot as AppData | null;
     if (!doc) throw new DocError("no-doc");
-    if (doc.mailLog?.some((m) => m.id === mail.id)) return Response.json({ status: "duplicate", summary: "", lines: [] } satisfies MailIngestResponse);
+    const seen = (log: MailLogEntry[] | undefined) =>
+      log?.some((m) => m.id === mail.id && (!passOnly || m.lines.some((l) => l.startsWith("멤버십 "))));
+    if (seen(doc.mailLog)) return Response.json({ status: "duplicate", summary: "", lines: [] } satisfies MailIngestResponse);
 
-    let extract: MailExtract;
-    try {
-      extract = await extractMail({ ...mail, files }, doc, today, resolveModel(process.env.MAIL_MODEL, "fast", envModel()));
-    } catch (error) {
-      console.warn("[mail] gemini failed:", error);
-      return Response.json({ error: "메일을 읽지 못했어요. 잠시 뒤 다시 시도해주세요." }, { status: 502 });
+    let extract: MailExtract = { relevant: false, summary: "멤버십 패스", actions: [] };
+    if (!passOnly) {
+      try {
+        extract = await extractMail({ ...mail, files }, doc, today, resolveModel(process.env.MAIL_MODEL, "fast", envModel()));
+      } catch (error) {
+        console.warn("[mail] gemini failed:", error);
+        // 패스는 AI 없이도 읽었다 → 그것만이라도 반영
+        if (!passes.length) return Response.json({ error: "메일을 읽지 못했어요. 잠시 뒤 다시 시도해주세요." }, { status: 502 });
+      }
     }
     if (!extract.relevant && !passes.length) return Response.json({ status: "skipped", summary: extract.summary, lines: [] } satisfies MailIngestResponse);
 
     // 2) 반영 + 기록 (그 사이 다른 기기가 저장했으면 새 문서 위에 다시)
     const result = await editDoc(sb, secret, null, (raw) => {
       const data = raw as unknown as AppData;
-      if (data.mailLog?.some((m) => m.id === mail.id)) return null;
+      if (seen(data.mailLog)) return null;
       const r = applyMailActions(data, extract.relevant ? extract.actions : [], today);
       let next = r.data;
       const lines = [...r.lines];
+      const nowIso = new Date().toISOString();
       for (const p of passes) {
-        const w = applyWalletCard(next.rewards, p.card, { now: new Date().toISOString(), newId: uid });
+        // 회사 서버에서 지금 것을 받지 못한 패스는 메일을 받은 시점의 값 → 그 뒤에 갱신된 포인트 · 등급은 되돌리지 않는다
+        const asOf = p.lastModified ? nowIso : (mail.date ?? nowIso);
+        const prev = matchReward(next.rewards, p.card);
+        const stale = !!prev?.lastSyncedAt && prev.lastSyncedAt > asOf;
+        const card: WalletCard = stale ? { ...p.card, points: undefined, tier: undefined } : p.card;
+        const w = applyWalletCard(next.rewards, card, { now: stale ? prev!.lastSyncedAt! : asOf, newId: uid });
+        // 같은 패스가 여러 메일에 있으면 바뀐 게 없는 메일은 기록하지 않는다
+        if (prev && JSON.stringify(prev) === JSON.stringify(w.reward)) continue;
         next = { ...next, rewards: w.rewards };
-        lines.push(`멤버십 ${summarizeCard(p.card)}`);
+        lines.push(`멤버십 ${summarizeCard(card)}${stale ? " (더 최근 값 유지)" : ""}`);
       }
       // 이미 반영된 내용뿐이면(같은 예약의 리마인더 등) 저장하지 않는다
       if (!lines.length && !r.pending.length) return null;
@@ -148,7 +170,18 @@ export async function POST(request: Request) {
         ...(undo.length ? { undo } : {}),
       };
       const cutoff = new Date(now.getTime() - UNDO_DAYS * 86_400_000).toISOString();
-      const log = [entry, ...(data.mailLog ?? [])].slice(0, MAX_LOG).map((m) => (m.at < cutoff && m.undo ? { ...m, undo: undefined } : m));
+      // 이미 기록된 메일에서 패스만 다시 가져온 경우: 그 기록에 덧붙인다
+      const old = data.mailLog?.find((m) => m.id === mail.id);
+      if (old) {
+        entry.summary = old.summary;
+        entry.lines = [...old.lines, ...lines];
+        entry.receivedAt = old.receivedAt ?? entry.receivedAt;
+        // 되돌리기는 처음 상태로: 같은 항목은 예전 기록의 이전 값을 쓴다
+        const merged = [...(old.undo ?? []), ...undo.filter((u) => !old.undo?.some((o) => o.key === u.key && o.id === u.id))];
+        if (merged.length) entry.undo = merged;
+      }
+      const rest = (data.mailLog ?? []).filter((m) => m.id !== mail.id);
+      const log = [entry, ...rest].slice(0, MAX_LOG).map((m) => (m.at < cutoff && m.undo ? { ...m, undo: undefined } : m));
       return { data: { ...(next as unknown as Record<string, unknown>), mailLog: log }, result: entry };
     });
     if (!result) return Response.json({ status: "duplicate", summary: "", lines: [] } satisfies MailIngestResponse);
@@ -156,7 +189,7 @@ export async function POST(request: Request) {
     // 3) 멤버십 패스 자동 갱신 등록 (실패해도 반영은 끝났다)
     for (const p of passes) {
       if (!p.link) continue;
-      await saveWalletLink(sb, secret, null, p.card, p.link).catch((error) => console.warn("[mail] wallet link save failed:", error));
+      await saveWalletLink(sb, secret, null, p.card, p.link, p.lastModified).catch((error) => console.warn("[mail] wallet link save failed:", error));
     }
     return Response.json({ status: result.status === "review" ? "review" : "applied", summary: result.summary, lines: result.lines } satisfies MailIngestResponse);
   } catch (error) {

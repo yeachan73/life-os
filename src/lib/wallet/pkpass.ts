@@ -133,3 +133,22 @@ export function sniff(buf: Uint8Array): "pkpass" | "png" | "jpeg" | "webp" | "he
   if (ascii(4, 8) === "ftyp" && /^(heic|heix|hevc|mif1|msf1|heis)$/.test(ascii(8, 12))) return "heic";
   return undefined;
 }
+
+/**
+ * 메일 첨부 하나 → 패스 목록. .pkpass는 한 장, .pkpasses(여러 장 묶음 ZIP)는 안의 .pkpass를 모두 읽는다.
+ * 읽지 못한 장은 건너뛴다.
+ */
+export async function parsePassFiles(data: Uint8Array, maxPasses = 10): Promise<ParsedPass[]> {
+  const zip = await JSZip.loadAsync(data);
+  if (zip.file("pass.json")) return [await parsePkpass(data)];
+  const inner = zip.file(/\.pkpass$/i).slice(0, maxPasses);
+  const out: ParsedPass[] = [];
+  for (const f of inner) {
+    try {
+      out.push(await parsePkpass(await f.async("uint8array")));
+    } catch (error) {
+      console.warn("[wallet] bundled pass parse failed:", error);
+    }
+  }
+  return out;
+}
